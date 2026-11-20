@@ -1,0 +1,52 @@
+
+stages:
+  - test
+  - build
+  - deploy
+
+default:
+  image: node:20-alpine
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - node_modules/
+    - .npm/
+
+variables:
+  VITE_KD1_URL: ${VITE_KD1_URL:-"http://localhost:8081"}
+  VITE_KD2_URL: ${VITE_KD2_URL:-"http://localhost:8082"}
+  VITE_KD3_URL: ${VITE_KD3_URL:-"http://localhost:8083"}
+  VITE_KD4_URL: ${VITE_KD4_URL:-"http://localhost:8084"}
+  VITE_KD5_URL: ${VITE_KD5_URL:-"http://localhost:8085"}
+
+test:
+  stage: test
+  before_script:
+    - npm ci
+  script:
+    - npm run test:unit -- --run
+
+build:
+  stage: build
+  before_script:
+    - npm ci
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 3 days
+
+deploy:
+  stage: deploy
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  before_script:
+    - docker info
+  script:
+    - docker build -t kd1-fe:latest .
+    - echo "SIKopDes Frontend Docker image built successfully."
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master"'
