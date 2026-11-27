@@ -86,6 +86,18 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/modules/kd2/pages/JatuhTempoPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Angsuran Jatuh Tempo', module: 'kd2', menuKey: 'kd2.jatuh-tempo', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K' } },
   },
+  {
+    path: '/pembayaran/angsuran/create',
+    name: 'kd2.pembayaran.create-angsuran',
+    component: () => import('@/modules/kd2/pages/BayarAngsuranPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Bayar Angsuran', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'form', access: { ADMIN: 'K', PENGURUS: 'K' } },
+  },
+  {
+    path: '/pembayaran/pelunasan/create',
+    name: 'kd2.pembayaran.create-pelunasan',
+    component: () => import('@/modules/kd2/pages/PelunasanPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Pelunasan Pinjaman', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'form', access: { ADMIN: 'K', PENGURUS: 'K' } },
+  },
 ]
 
 export default routes
