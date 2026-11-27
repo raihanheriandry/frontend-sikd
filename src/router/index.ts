@@ -118,7 +118,6 @@ const router = createRouter({
         menuKey: 'umum.akun',
         kind: 'list',
         access: { ADMIN: 'K' },
-        legacy: true,
       },
     },
     {
@@ -133,7 +132,6 @@ const router = createRouter({
         menuKey: 'umum.akun',
         kind: 'form',
         access: { ADMIN: 'K' },
-        legacy: true,
       },
     },
     {
@@ -148,7 +146,6 @@ const router = createRouter({
         menuKey: 'umum.akun',
         kind: 'detail',
         access: { ADMIN: 'K' },
-        legacy: true,
       },
     },
     {
@@ -163,7 +160,6 @@ const router = createRouter({
         menuKey: 'umum.akun',
         kind: 'form',
         access: { ADMIN: 'K' },
-        legacy: true,
       },
     },
 
