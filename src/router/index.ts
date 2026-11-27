@@ -276,7 +276,6 @@ const router = createRouter({
         menuKey: 'kd1.kepatuhan',
         kind: 'list',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -321,7 +320,6 @@ const router = createRouter({
         menuKey: 'kd1.riwayat-status',
         kind: 'list',
         access: { ADMIN: 'L', PENGURUS: 'L', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -336,7 +334,6 @@ const router = createRouter({
         menuKey: 'kd1.riwayat-status',
         kind: 'detail',
         access: { ADMIN: 'L', PENGURUS: 'L', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
 
@@ -353,7 +350,6 @@ const router = createRouter({
         menuKey: 'kd1.statistik',
         kind: 'stats',
         access: { ADMIN: 'L', PENGURUS: 'L' },
-        legacy: true,
       },
     },
     {
@@ -368,7 +364,6 @@ const router = createRouter({
         menuKey: 'kd1.statistik',
         kind: 'stats',
         access: { ADMIN: 'L', PENGURUS: 'L' },
-        legacy: true,
       },
     },
 
