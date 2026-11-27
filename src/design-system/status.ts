@@ -35,6 +35,9 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   TERKIRIM: { label: 'Terkirim', tone: 'success' },
   TERSEDIA: { label: 'Tersedia', tone: 'success' },
   FINAL: { label: 'Final', tone: 'success' },
+  PATUH: { label: 'Patuh', tone: 'success' },
+  DIBAGIKAN: { label: 'Dibagikan', tone: 'success' },
+  BERHASIL: { label: 'Berhasil', tone: 'success' },
 
   // info
   DIAJUKAN: { label: 'Diajukan', tone: 'info' },
@@ -46,9 +49,12 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   DALAM_PERJALANAN: { label: 'Dalam Perjalanan', tone: 'info' },
   DIJADWALKAN: { label: 'Dijadwalkan', tone: 'info' },
   DIBUKA: { label: 'Dibuka', tone: 'info' },
+  DIHITUNG: { label: 'Dihitung', tone: 'info' },
+  DITETAPKAN: { label: 'Ditetapkan', tone: 'info' },
 
   // warning
   MENUNGGU_VERIFIKASI: { label: 'Menunggu Verifikasi', tone: 'warning' },
+  MENUNGGU_SETORAN_POKOK: { label: 'Menunggu Setoran Pokok', tone: 'warning' },
   MENUNGGU_PERSETUJUAN: { label: 'Menunggu Persetujuan', tone: 'warning' },
   MENUNGGU_PEMBAYARAN: { label: 'Menunggu Pembayaran', tone: 'warning' },
   JATUH_TEMPO: { label: 'Jatuh Tempo', tone: 'warning' },
@@ -71,10 +77,12 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   // neutral
   DRAF: { label: 'Draf', tone: 'neutral' },
   DIBATALKAN: { label: 'Dibatalkan', tone: 'neutral' },
+  BATAL: { label: 'Dibatalkan', tone: 'neutral' },
   DITUTUP: { label: 'Ditutup', tone: 'neutral' },
   NONAKTIF: { label: 'Nonaktif', tone: 'neutral' },
   KELUAR: { label: 'Keluar', tone: 'neutral' },
   KEDALUWARSA: { label: 'Kedaluwarsa', tone: 'neutral' },
+  BELUM_DIEVALUASI: { label: 'Belum Dievaluasi', tone: 'neutral' },
 }
 
 /** Ubah KODE_STATUS menjadi "Kode Status" untuk kode yang belum terdaftar. */
