@@ -1,52 +1,59 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { apiService, type Simpanan, type Anggota } from '@/services/api'
-import { getJenisSimpananBadge } from '@/utils/formatters'
+import { apiService, type Anggota, type Simpanan } from '@/services/api'
+import { useToast } from '@/composables/useToast'
+import { rupiah } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
-const simpananId = route.params.id as string
+const toast = useToast()
 
+const simpananId = computed(() => route.params.id as string)
 const simpanan = ref<Simpanan | null>(null)
 const anggota = ref<Anggota | null>(null)
 const loading = ref(true)
+const loadError = ref(false)
 const submitting = ref(false)
-const error = ref<string | null>(null)
 const validationErrors = ref<Record<string, string>>({})
 
-const form = ref({
+const form = reactive({
   nominal: 0,
   tanggalSetor: '',
   periode: '',
   keterangan: '',
 })
 
+const lockReason = computed<string | null>(() => {
+  if (!simpanan.value) return null
+  if (simpanan.value.status === 'DIBATALKAN' || simpanan.value.status === 'BATAL') {
+    return 'Simpanan yang sudah dibatalkan tidak dapat diubah.'
+  }
+  if (simpanan.value.jenisSimpanan === 'POKOK') {
+    return 'Simpanan pokok bersifat final dan tidak dapat diubah.'
+  }
+  const ket = (simpanan.value.keterangan || '').toLowerCase()
+  if (ket.includes('shu') || ket.includes('sisa hasil usaha')) {
+    return 'Simpanan sukarela hasil pembagian SHU tidak dapat diubah.'
+  }
+  return null
+})
+
 const fetchDetail = async () => {
   loading.value = true
-  error.value = null
+  loadError.value = false
   try {
-    const res = await apiService.getSimpananById(simpananId)
+    const res = await apiService.getSimpananById(simpananId.value)
     simpanan.value = res.data.data
-
-    if (simpanan.value.status === 'DIBATALKAN') {
-      error.value = 'Simpanan yang sudah dibatalkan tidak dapat diubah!'
-      return
-    }
-
-    if (simpanan.value.jenisSimpanan === 'POKOK') {
-      error.value = 'Simpanan pokok bersifat final dan tidak dapat diubah!'
-      return
-    }
-
-    form.value.nominal = simpanan.value.nominal
-    form.value.tanggalSetor = simpanan.value.tanggalSetor
+    form.nominal = simpanan.value.nominal
+    form.tanggalSetor = simpanan.value.tanggalSetor
       ? simpanan.value.tanggalSetor.substring(0, 10)
       : ''
-    form.value.periode = simpanan.value.periode || ''
-    form.value.keterangan = simpanan.value.keterangan || ''
+    form.periode = simpanan.value.periode || ''
+    form.keterangan = simpanan.value.keterangan || ''
 
-    // Fetch member details to validate against activation date
     if (simpanan.value.anggotaId) {
       try {
         const memRes = await apiService.getAnggotaById(simpanan.value.anggotaId)
@@ -55,8 +62,8 @@ const fetchDetail = async () => {
         // Non-blocking
       }
     }
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat data simpanan'
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }
@@ -67,43 +74,40 @@ const validate = (): boolean => {
   let valid = true
 
   const todayStr = new Date().toISOString().substring(0, 10)
-  if (!form.value.tanggalSetor) {
+  if (!form.tanggalSetor) {
     validationErrors.value.tanggalSetor = 'Tanggal setor wajib diisi'
     valid = false
-  } else if (form.value.tanggalSetor > todayStr) {
+  } else if (form.tanggalSetor > todayStr) {
     validationErrors.value.tanggalSetor = 'Tanggal setor tidak boleh berada di masa depan'
     valid = false
   }
 
   if (simpanan.value?.jenisSimpanan === 'WAJIB') {
-    if (!form.value.nominal || form.value.nominal < 20000) {
+    if (!form.nominal || Number(form.nominal) < 20000) {
       validationErrors.value.nominal = 'Nominal simpanan wajib minimal Rp20.000'
       valid = false
     }
 
-    if (!form.value.periode || !/^\d{4}-(0[1-9]|1[0-2])$/.test(form.value.periode.trim())) {
-      validationErrors.value.periode = 'Periode harus dalam format YYYY-MM'
+    if (!form.periode || !/^\d{4}-(0[1-9]|1[0-2])$/.test(form.periode.trim())) {
+      validationErrors.value.periode = 'Periode wajib dalam format YYYY-MM'
       valid = false
     } else {
       const currentYmStr = new Date().toISOString().substring(0, 7)
-      if (form.value.periode > currentYmStr) {
+      if (form.periode > currentYmStr) {
         validationErrors.value.periode = `Periode tidak boleh melebihi bulan berjalan (${currentYmStr})`
         valid = false
       }
       if (anggota.value?.tanggalAktivasi) {
         const aktYmStr = anggota.value.tanggalAktivasi.substring(0, 7)
-        if (form.value.periode < aktYmStr) {
+        if (form.periode < aktYmStr) {
           validationErrors.value.periode = `Periode tidak boleh lebih awal dari bulan tanggal aktivasi (${aktYmStr})`
           valid = false
         }
       }
     }
-  } else {
-    // SUKARELA
-    if (!form.value.nominal || form.value.nominal <= 0) {
-      validationErrors.value.nominal = 'Nominal simpanan sukarela harus lebih dari Rp0'
-      valid = false
-    }
+  } else if (!form.nominal || Number(form.nominal) <= 0) {
+    validationErrors.value.nominal = 'Nominal simpanan sukarela harus lebih dari Rp0'
+    valid = false
   }
 
   return valid
@@ -113,24 +117,23 @@ const handleSubmit = async () => {
   if (!validate()) return
 
   submitting.value = true
-  error.value = null
-
   try {
-    const payload: any = {
-      nominal: Number(form.value.nominal),
-      tanggalSetor: form.value.tanggalSetor,
-      keterangan: form.value.keterangan ? form.value.keterangan.trim() : null,
+    const payload: Record<string, any> = {
+      nominal: Number(form.nominal),
+      tanggalSetor: form.tanggalSetor,
+      keterangan: form.keterangan.trim() || null,
     }
-
     if (simpanan.value?.jenisSimpanan === 'WAJIB') {
-      payload.periode = form.value.periode
+      payload.periode = form.periode.trim()
     }
 
-    await apiService.updateSimpanan(simpananId, payload)
-    router.push(`/simpanan/${simpananId}`)
+    await apiService.updateSimpanan(simpananId.value, payload)
+    toast.success('Simpanan diperbarui', `Koreksi ${simpananId.value} (${rupiah(form.nominal)}) tersimpan.`)
+    router.push({ name: 'simpanan-detail', params: { id: simpananId.value } })
   } catch (err: any) {
-    error.value =
-      err.response?.data?.message || err.message || 'Gagal memperbarui transaksi simpanan'
+    if (err?.appError?.fieldErrors) {
+      validationErrors.value = { ...err.appError.fieldErrors }
+    }
   } finally {
     submitting.value = false
   }
@@ -142,200 +145,205 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="simpanan-update-view">
-    <div class="row justify-content-center">
-      <div class="col-12 col-md-8 col-lg-7">
-        <!-- Back Link -->
-        <RouterLink :to="`/simpanan/${simpananId}`" class="btn btn-sm btn-outline-secondary mb-3">
-          &larr; Kembali ke Detail Transaksi
+  <div class="simpanan-update-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          :to="{ name: 'simpanan-detail', params: { id: simpananId } }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Detail Simpanan"
+        >
+          <AppIcon name="arrow-left" />
         </RouterLink>
-
-        <!-- Form Card -->
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white py-3 border-bottom">
-            <h4 class="fw-bold mb-0 text-primary">Koreksi Transaksi Simpanan</h4>
-            <small class="text-muted"
-              >ID Transaksi: <strong>{{ simpananId }}</strong></small
-            >
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li><RouterLink :to="{ name: 'simpanan-list' }">Simpanan</RouterLink></li>
+            <li>
+              <RouterLink :to="{ name: 'simpanan-detail', params: { id: simpananId } }">
+                {{ simpananId }}
+              </RouterLink>
+            </li>
+            <li aria-current="page">Ubah Simpanan</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Koreksi Transaksi Simpanan</h1>
+            <StatusBadge v-if="simpanan" :code="simpanan.status || 'AKTIF'" />
           </div>
-
-          <div class="card-body p-4">
-            <!-- Loading -->
-            <div v-if="loading" class="text-center py-5">
-              <div class="spinner-border text-danger" role="status">
-                <span class="visually-hidden">Memuat data...</span>
-              </div>
-              <p class="mt-2 text-muted small">Memuat data transaksi simpanan...</p>
-            </div>
-
-            <!-- Error Alert -->
-            <div
-              v-else-if="error"
-              class="alert alert-danger alert-dismissible fade show border-0 border-start border-danger border-4"
-              role="alert"
-            >
-              <div class="d-flex align-items-center gap-2">
-                <div>{{ error }}</div>
-              </div>
-              <button type="button" class="btn-close" @click="error = null"></button>
-            </div>
-
-            <form v-if="!loading && simpanan" @submit.prevent="handleSubmit">
-              <!-- Anggota Terkait (Locked) -->
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-dark">Anggota Penyetor</label>
-                <input
-                  type="text"
-                  class="form-control bg-light"
-                  :value="`${simpanan.nomorAnggota || simpanan.anggotaId} - ${simpanan.namaAnggota || ''}`"
-                  disabled
-                />
-                <small class="text-muted extra-small">Anggota penyetor tidak dapat diubah.</small>
-              </div>
-
-              <!-- Jenis Simpanan (Locked) -->
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-dark">Jenis Simpanan</label>
-                <div class="input-group">
-                  <input
-                    type="text"
-                    class="form-control bg-light fw-bold"
-                    :value="simpanan.jenisSimpanan"
-                    disabled
-                  />
-                  <span class="input-group-text bg-white">
-                    <span
-                      class="badge"
-                      :class="getJenisSimpananBadge(simpanan.jenisSimpanan).bgClass"
-                    >
-                      {{ getJenisSimpananBadge(simpanan.jenisSimpanan).label }}
-                    </span>
-                  </span>
-                </div>
-                <small class="text-muted extra-small"
-                  >Jenis simpanan tidak dapat diubah setelah dicatat.</small
-                >
-              </div>
-
-              <!-- Nominal -->
-              <div class="mb-3">
-                <label for="nominal" class="form-label small fw-semibold text-dark">
-                  Nominal Setoran (Rp) <span class="text-danger">*</span>
-                </label>
-                <div class="input-group">
-                  <span class="input-group-text bg-white">Rp</span>
-                  <input
-                    id="nominal"
-                    type="number"
-                    class="form-control fw-bold"
-                    :class="{ 'is-invalid': validationErrors.nominal }"
-                    placeholder="0"
-                    v-model.number="form.nominal"
-                    :disabled="submitting"
-                    required
-                  />
-                </div>
-                <div v-if="validationErrors.nominal" class="invalid-feedback d-block">
-                  {{ validationErrors.nominal }}
-                </div>
-                <small class="text-muted extra-small">
-                  {{
-                    simpanan.jenisSimpanan === 'WAJIB'
-                      ? 'Minimal Rp20.000 untuk simpanan wajib.'
-                      : 'Harus lebih dari Rp0.'
-                  }}
-                </small>
-              </div>
-
-              <!-- Tanggal Setor -->
-              <div class="mb-3">
-                <label for="tanggalSetor" class="form-label small fw-semibold text-dark">
-                  Tanggal Setor <span class="text-danger">*</span>
-                </label>
-                <input
-                  id="tanggalSetor"
-                  type="date"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.tanggalSetor }"
-                  v-model="form.tanggalSetor"
-                  :disabled="submitting"
-                  required
-                />
-                <div v-if="validationErrors.tanggalSetor" class="invalid-feedback">
-                  {{ validationErrors.tanggalSetor }}
-                </div>
-                <small class="text-muted extra-small"
-                  >Tanggal setor tidak boleh berada di masa depan.</small
-                >
-              </div>
-
-              <!-- Periode (HANYA untuk jenis WAJIB) -->
-              <div v-if="simpanan.jenisSimpanan === 'WAJIB'" class="mb-3">
-                <label for="periode" class="form-label small fw-semibold text-dark">
-                  Periode Simpanan Wajib (YYYY-MM) <span class="text-danger">*</span>
-                </label>
-                <input
-                  id="periode"
-                  type="month"
-                  class="form-control font-monospace"
-                  :class="{ 'is-invalid': validationErrors.periode }"
-                  v-model="form.periode"
-                  :disabled="submitting"
-                  required
-                />
-                <div v-if="validationErrors.periode" class="invalid-feedback">
-                  {{ validationErrors.periode }}
-                </div>
-                <small class="text-muted extra-small">
-                  Periode tidak boleh mendahului tanggal aktivasi anggota dan tidak boleh melebihi
-                  bulan berjalan.
-                </small>
-              </div>
-
-              <!-- Catatan / Keterangan -->
-              <div class="mb-4">
-                <label for="keterangan" class="form-label small fw-semibold text-dark">
-                  Catatan Koreksi / Keterangan
-                </label>
-                <textarea
-                  id="keterangan"
-                  class="form-control"
-                  rows="3"
-                  placeholder="Masukkan alasan atau catatan koreksi..."
-                  v-model="form.keterangan"
-                  :disabled="submitting"
-                ></textarea>
-              </div>
-
-              <!-- Buttons -->
-              <div class="d-flex justify-content-end gap-2 border-top pt-3">
-                <RouterLink :to="`/simpanan/${simpananId}`" class="btn btn-secondary px-4">
-                  Batal
-                </RouterLink>
-                <button
-                  type="submit"
-                  class="btn btn-primary px-4 fw-semibold d-flex align-items-center gap-2"
-                  :disabled="submitting"
-                >
-                  <span
-                    v-if="submitting"
-                    class="spinner-border spinner-border-sm"
-                    role="status"
-                  ></span>
-                  <i v-else class="bi bi-check-lg me-1"></i>
-                  <span>{{ submitting ? 'Menyimpan Koreksi...' : 'Simpan Koreksi' }}</span>
-                </button>
-              </div>
-            </form>
-          </div>
+          <p class="ds-page-header__desc">
+            Perbarui nominal, tanggal setor, atau periode transaksi. Anggota dan jenis terkunci.
+          </p>
         </div>
       </div>
-    </div>
+    </header>
+
+    <section v-if="loading" class="ds-card form-card">
+      <div class="ds-card__body form-skeleton">
+        <span v-for="n in 5" :key="n" class="ds-skeleton" style="width: 75%; height: 22px" />
+      </div>
+    </section>
+
+    <section v-else-if="loadError" class="ds-card form-card">
+      <div class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
+        </div>
+        <h2 class="ds-h3">Gagal memuat data simpanan</h2>
+        <p class="ds-body">Transaksi belum dapat diambil untuk dikoreksi. Silakan coba lagi.</p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="fetchDetail">Coba Lagi</button>
+      </div>
+    </section>
+
+    <section v-else-if="simpanan" class="ds-card form-card">
+      <div class="ds-card__head">
+        <h2 class="ds-h3">Formulir Koreksi Simpanan</h2>
+      </div>
+
+      <div class="ds-card__body">
+        <div v-if="lockReason" class="ds-alert ds-alert--warning" role="alert">
+          <AppIcon name="warning" />
+          <div>{{ lockReason }}</div>
+        </div>
+
+        <form v-else novalidate @submit.prevent="handleSubmit">
+          <div class="ds-form-grid">
+            <div class="ds-field">
+              <label for="anggotaLocked" class="ds-field__label">Anggota Penyetor</label>
+              <input
+                id="anggotaLocked"
+                type="text"
+                class="ds-input"
+                :value="`${simpanan.nomorAnggota || simpanan.anggotaId} — ${simpanan.namaAnggota || ''}`"
+                disabled
+              />
+              <div class="ds-field__hint">Anggota penyetor tidak dapat diubah.</div>
+            </div>
+
+            <div class="ds-field">
+              <label for="jenisLocked" class="ds-field__label">Jenis Simpanan</label>
+              <input
+                id="jenisLocked"
+                type="text"
+                class="ds-input"
+                :value="simpanan.jenisSimpanan"
+                disabled
+              />
+              <div class="ds-field__hint">Jenis simpanan tidak dapat diubah.</div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.nominal }">
+              <label for="nominal" class="ds-field__label">
+                Nominal Setoran <span class="ds-field__req">*</span>
+              </label>
+              <div class="ds-input-group">
+                <span class="ds-input-group__addon">Rp</span>
+                <input
+                  id="nominal"
+                  v-model.number="form.nominal"
+                  type="number"
+                  class="ds-input"
+                  :disabled="submitting"
+                />
+              </div>
+              <div class="ds-field__hint">
+                {{
+                  simpanan.jenisSimpanan === 'WAJIB'
+                    ? 'Minimal Rp20.000 untuk simpanan wajib.'
+                    : 'Harus lebih dari Rp0.'
+                }}
+              </div>
+              <div v-if="validationErrors.nominal" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.nominal }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.tanggalSetor }">
+              <label for="tanggalSetor" class="ds-field__label">
+                Tanggal Setor <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="tanggalSetor"
+                v-model="form.tanggalSetor"
+                type="date"
+                class="ds-input"
+                :disabled="submitting"
+              />
+              <div class="ds-field__hint">Tanggal setor tidak boleh berada di masa depan.</div>
+              <div v-if="validationErrors.tanggalSetor" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.tanggalSetor }}</span>
+              </div>
+            </div>
+
+            <div
+              v-if="simpanan.jenisSimpanan === 'WAJIB'"
+              class="ds-field"
+              :class="{ 'is-invalid': validationErrors.periode }"
+            >
+              <label for="periode" class="ds-field__label">
+                Periode Simpanan Wajib <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="periode"
+                v-model="form.periode"
+                type="month"
+                class="ds-input"
+                :disabled="submitting"
+              />
+              <div class="ds-field__hint">
+                Tidak boleh mendahului bulan aktivasi anggota atau melebihi bulan berjalan.
+              </div>
+              <div v-if="validationErrors.periode" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.periode }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field is-full">
+              <label for="keterangan" class="ds-field__label">
+                Catatan Koreksi <span class="ds-field__opt">(opsional)</span>
+              </label>
+              <textarea
+                id="keterangan"
+                v-model="form.keterangan"
+                class="ds-textarea"
+                placeholder="Tuliskan alasan atau catatan koreksi..."
+                :disabled="submitting"
+              />
+            </div>
+          </div>
+
+          <div class="ds-form-actions">
+            <RouterLink
+              :to="{ name: 'simpanan-detail', params: { id: simpananId } }"
+              class="ds-btn ds-btn--secondary"
+            >
+              Batal
+            </RouterLink>
+            <button
+              type="submit"
+              class="ds-btn ds-btn--primary"
+              :disabled="submitting"
+              :aria-busy="submitting"
+            >
+              <AppIcon name="check" :size="16" />
+              <span>Simpan Koreksi</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.extra-small {
-  font-size: 0.75rem;
+.form-card {
+  max-width: 820px;
+}
+
+.form-skeleton {
+  display: grid;
+  gap: var(--mb-space-4);
 }
 </style>

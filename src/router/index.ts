@@ -234,7 +234,6 @@ const router = createRouter({
         menuKey: 'kd1.simpanan',
         kind: 'list',
         access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -249,7 +248,6 @@ const router = createRouter({
         menuKey: 'kd1.simpanan',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -264,7 +262,6 @@ const router = createRouter({
         menuKey: 'kd1.simpanan',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -294,7 +291,6 @@ const router = createRouter({
         menuKey: 'kd1.simpanan',
         kind: 'detail',
         access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -309,7 +305,6 @@ const router = createRouter({
         menuKey: 'kd1.simpanan',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
 
