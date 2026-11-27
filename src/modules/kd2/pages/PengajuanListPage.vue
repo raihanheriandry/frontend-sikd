@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 import PageHeader from '../components/PageHeader.vue'
 import DataTable, { type Column } from '../components/DataTable.vue'
-import StatusBadge from '@/components/ds/StatusBadge.vue'
+import ChipFilter from '../components/ChipFilter.vue'
 import { rupiah, tanggal } from '@/utils/format'
 import { getDaftarPengajuan, type Pengajuan } from '../api'
-import { toNumberOrNull, useAsync, useDebouncedWatch } from '../composables'
+import { toNumberOrNull, useAsync, useDebouncedWatch, useQueryRef } from '../composables'
 
-// PBI-FE-KD2-06 Daftar Pengajuan
-const route = useRoute()
-const search = ref('')
-const status = ref(typeof route.query.status === 'string' ? route.query.status : '')
+// PBI-FE-KD2-06 Daftar Pengajuan (template: halaman daftar)
+const search = useQueryRef('q')
+const status = useQueryRef('status')
 const minNominal = ref<number | ''>('')
 const maxNominal = ref<number | ''>('')
 
-const { data, loading, load } = useAsync<Pengajuan[]>(
+const { data, loading, error, load } = useAsync<Pengajuan[]>(
   () => getDaftarPengajuan({ search: search.value, status: status.value,
     minNominal: toNumberOrNull(minNominal.value), maxNominal: toNumberOrNull(maxNominal.value) }),
   [],
@@ -23,43 +23,65 @@ const { data, loading, load } = useAsync<Pengajuan[]>(
 useDebouncedWatch([search, status, minNominal, maxNominal], load)
 onMounted(load)
 
+const adaFilter = computed(() => !!(search.value || status.value || minNominal.value !== '' || maxNominal.value !== ''))
+function reset(): void {
+  search.value = ''
+  status.value = ''
+  minNominal.value = ''
+  maxNominal.value = ''
+}
+
+const statusOptions = [
+  { value: '', label: 'Semua' },
+  { value: 'DIAJUKAN', label: 'Diajukan' },
+  { value: 'BERJALAN', label: 'Berjalan' },
+  { value: 'LUNAS', label: 'Lunas' },
+  { value: 'DITOLAK', label: 'Ditolak' },
+  { value: 'DIBATALKAN', label: 'Dibatalkan' },
+]
 const columns: Column[] = [
-  { key: 'id', label: 'ID' },
+  { key: 'id', label: 'ID Pengajuan' },
   { key: 'anggota', label: 'Anggota' },
   { key: 'tanggalPengajuan', label: 'Tanggal', format: (v) => tanggal(v as string) },
   { key: 'nominalDiajukan', label: 'Nominal', align: 'right', format: (v) => rupiah(v as number) },
-  { key: 'tenorBulan', label: 'Tenor (bulan)', align: 'center' },
+  { key: 'tenorBulan', label: 'Tenor', align: 'center', format: (v) => `${v} bln` },
   { key: 'status', label: 'Status' },
-  { key: 'aksi', label: 'Aksi' },
 ]
 </script>
 
 <template>
-  <PageHeader title="Daftar Pengajuan Pinjaman">
-    <template #actions><RouterLink to="/pengajuan/create" class="ds-btn ds-btn--primary">Ajukan Pinjaman</RouterLink></template>
+  <PageHeader title="Pengajuan Pinjaman" subtitle="Pantau dan putuskan pengajuan pinjaman anggota."
+              :crumbs="[{ label: 'Simpan Pinjam' }, { label: 'Pengajuan' }]">
+    <template #actions>
+      <RouterLink to="/pengajuan/create" class="ds-btn ds-btn--primary"><AppIcon name="plus" :size="16" />Ajukan Pinjaman</RouterLink>
+    </template>
   </PageHeader>
-  <div class="ds-card ds-card__body">
-    <div class="kd2-filters">
-      <label class="ds-field grow"><span class="ds-field__label">Cari</span>
-        <input v-model="search" class="ds-input" placeholder="Nama, nomor anggota, atau ID pengajuan" /></label>
-      <label class="ds-field"><span class="ds-field__label">Status</span>
-        <select v-model="status" class="ds-select">
-          <option value="">Semua Status</option>
-          <option value="DIAJUKAN">Diajukan</option>
-          <option value="BERJALAN">Berjalan</option>
-          <option value="LUNAS">Lunas</option>
-          <option value="DITOLAK">Ditolak</option>
-          <option value="DIBATALKAN">Dibatalkan</option>
-        </select></label>
-      <label class="ds-field"><span class="ds-field__label">Nominal Minimum</span>
-        <input v-model="minNominal" type="number" min="0" class="ds-input" placeholder="Rp" /></label>
-      <label class="ds-field"><span class="ds-field__label">Nominal Maksimum</span>
-        <input v-model="maxNominal" type="number" min="0" class="ds-input" placeholder="Rp" /></label>
-    </div>
-    <DataTable :columns="columns" :rows="data" row-key="id" :loading="loading" empty-text="Tidak ada pengajuan yang sesuai.">
-      <template #cell-anggota="{ row }">{{ row.anggota.nama ?? row.anggota.id }}<span class="kd2-sub">{{ row.anggota.nomorAnggota ?? row.anggota.id }}</span></template>
-      <template #cell-status="{ row }"><StatusBadge :code="row.status" /></template>
-      <template #cell-aksi="{ row }"><RouterLink :to="`/pengajuan/${row.id}`" class="ds-btn ds-btn--secondary ds-btn--sm">Detail</RouterLink></template>
-    </DataTable>
-  </div>
+
+  <DataTable :columns="columns" :rows="data" row-key="id" :loading="loading" :error="error" item-label="pengajuan"
+             :empty-title="adaFilter ? 'Tidak ada pengajuan yang sesuai' : 'Belum ada pengajuan'"
+             :empty-text="adaFilter ? 'Coba ubah kata kunci atau filter.' : 'Pengajuan pinjaman yang dikirim anggota akan muncul di sini.'"
+             @retry="load">
+    <template #toolbar>
+      <label class="ds-search ds-toolbar__search">
+        <AppIcon name="magnifying-glass" :size="16" />
+        <input v-model="search" class="ds-input" type="search" placeholder="Cari nama, nomor anggota, atau ID" aria-label="Cari pengajuan" />
+      </label>
+      <div class="ds-toolbar__filters">
+        <input v-model="minNominal" class="ds-input" type="number" min="0" placeholder="Nominal min. (Rp)" aria-label="Nominal minimum" style="width: 160px" />
+        <input v-model="maxNominal" class="ds-input" type="number" min="0" placeholder="Nominal maks. (Rp)" aria-label="Nominal maksimum" style="width: 160px" />
+      </div>
+      <div class="ds-toolbar__end"><button type="button" class="ds-btn ds-btn--secondary ds-btn--sm" @click="reset">Reset</button></div>
+    </template>
+    <template #chips><ChipFilter v-model="status" :options="statusOptions" /></template>
+    <template v-if="!adaFilter" #empty-action>
+      <RouterLink to="/pengajuan/create" class="ds-btn ds-btn--primary ds-btn--sm">Ajukan Pinjaman</RouterLink>
+    </template>
+
+    <template #cell-id="{ row }"><RouterLink :to="`/pengajuan/${row.id}`" class="ds-code">{{ row.id }}</RouterLink></template>
+    <template #cell-anggota="{ row }">
+      <span class="ds-cell-main">{{ row.anggota.nama ?? row.anggota.id }}</span>
+      <span class="ds-cell-sub">{{ row.anggota.nomorAnggota ?? row.anggota.id }}</span>
+    </template>
+    <template #cell-status="{ row }"><StatusBadge :code="row.status" /></template>
+  </DataTable>
 </template>

@@ -9,7 +9,7 @@
 import { computed, type Component } from 'vue'
 import {
   PhArrowLeft, PhArrowsDownUp, PhBank, PhBell, PhCalendarBlank, PhCaretDown, PhChartBar, PhCheck, PhClock,
-  PhCloudSlash, PhDownloadSimple, PhFileText, PhGear, PhHandCoins, PhHouse, PhKey, PhList, PhMagnifyingGlass,
+  PhCloudSlash, PhDownloadSimple, PhFileText, PhGear, PhHandCoins, PhHouse, PhInfo, PhKey, PhList, PhMagnifyingGlass,
   PhMapTrifold, PhMoney, PhPackage, PhPencilSimple, PhPlus, PhPrinter, PhQuestion, PhReceipt, PhSignOut, PhStorefront,
   PhTag, PhTruck, PhUser, PhUserCircle, PhUsers, PhUsersThree, PhWallet, PhWarehouse, PhWarning, PhX,
 } from '@phosphor-icons/vue'
@@ -18,7 +18,7 @@ const MAP: Record<string, Component> = {
   'arrow-left': PhArrowLeft, 'arrows-down-up': PhArrowsDownUp, bank: PhBank, bell: PhBell, 'calendar-blank': PhCalendarBlank,
   'caret-down': PhCaretDown, 'chart-bar': PhChartBar, check: PhCheck, clock: PhClock, 'cloud-slash': PhCloudSlash,
   'download-simple': PhDownloadSimple, 'file-text': PhFileText, gear: PhGear, 'hand-coins': PhHandCoins, house: PhHouse,
-  key: PhKey, list: PhList, 'magnifying-glass': PhMagnifyingGlass, 'map-trifold': PhMapTrifold, money: PhMoney,
+  info: PhInfo, key: PhKey, list: PhList, 'magnifying-glass': PhMagnifyingGlass, 'map-trifold': PhMapTrifold, money: PhMoney,
   package: PhPackage, 'pencil-simple': PhPencilSimple, plus: PhPlus, printer: PhPrinter, receipt: PhReceipt,
   'sign-out': PhSignOut, storefront: PhStorefront, tag: PhTag, truck: PhTruck, user: PhUser, 'user-circle': PhUserCircle,
   users: PhUsers, 'users-three': PhUsersThree, wallet: PhWallet, warehouse: PhWarehouse, warning: PhWarning, x: PhX,

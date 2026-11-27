@@ -1,6 +1,26 @@
-import { ref, watch, type Ref, type WatchSource } from 'vue'
+import { nextTick, ref, watch, type Ref, type WatchSource } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { showError, type AppError } from '@/services/http'
 import { useToast } from '@/composables/useToast'
+
+/** Nilai filter yang tersimpan di URL query (?status=AKTIF), supaya filter tidak hilang saat kembali/berbagi link. */
+export function useQueryRef(key: string, initial = ''): Ref<string> {
+  const route = useRoute()
+  const router = useRouter()
+  const q = route.query[key]
+  const value = ref(typeof q === 'string' ? q : initial)
+  watch(value, (v) => {
+    router.replace({ query: { ...route.query, [key]: v || undefined } })
+  })
+  return value
+}
+
+/** Setelah validasi gagal: pindahkan fokus ke field pertama yang salah. */
+export function fokusFieldSalah(): void {
+  nextTick(() => {
+    document.querySelector<HTMLElement>('.ds-field.is-invalid input, .ds-field.is-invalid select, .ds-field.is-invalid textarea')?.focus()
+  })
+}
 
 
 export function useAsync<T>(loader: () => Promise<T>, initial: T) {

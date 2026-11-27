@@ -80,6 +80,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/modules/kd2/pages/JadwalDetailPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Jadwal Angsuran', module: 'kd2', menuKey: 'kd2.pinjaman', kind: 'detail', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   },
+  {
+    path: '/jadwal/jatuh-tempo',
+    name: 'kd2.jatuh-tempo.list',
+    component: () => import('@/modules/kd2/pages/JatuhTempoPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Angsuran Jatuh Tempo', module: 'kd2', menuKey: 'kd2.jatuh-tempo', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K' } },
+  },
 ]
 
 export default routes

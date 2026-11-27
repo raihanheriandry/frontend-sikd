@@ -12,6 +12,7 @@ const menu: MenuGroup = {
     { key: 'plafon', label: 'Plafon Pinjaman', to: 'kd2.plafon.list', icon: 'wallet', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
     { key: 'pengajuan', label: 'Pengajuan', to: 'kd2.pengajuan.list', icon: 'file-text', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
     { key: 'pinjaman', label: 'Pinjaman', to: 'kd2.pinjaman.list', icon: 'hand-coins', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+    { key: 'jatuh-tempo', label: 'Angsuran Jatuh Tempo', to: 'kd2.jatuh-tempo.list', icon: 'clock', access: { ADMIN: 'K', PENGURUS: 'K' } },
   ],
 }
 

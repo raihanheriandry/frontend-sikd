@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/ds/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 import FormField from '../components/FormField.vue'
+import RupiahInput from '../components/RupiahInput.vue'
 import type { AppError } from '@/services/http'
 import { rupiah } from '@/utils/format'
 import { berikanPlafon, getDaftarAnggota, getDetailPlafon, ubahLimitPlafon, type Anggota, type Plafon } from '../api'
-import { berhasil } from '../composables'
+import { berhasil, fokusFieldSalah } from '../composables'
 
-
+// PBI-FE-KD2-03/04 Berikan & Ubah Plafon (template: form tambah/ubah, satu komponen untuk keduanya)
 const route = useRoute()
 const router = useRouter()
 const plafonId = typeof route.params.id === 'string' ? route.params.id : null
 const modeUbah = plafonId !== null
+const kembaliKe = modeUbah ? `/plafon-pinjaman/${plafonId}` : '/plafon-pinjaman'
 
 const anggotaList = ref<Anggota[]>([])
 const plafon = ref<Plafon | null>(null)
@@ -21,6 +24,7 @@ const limit = ref<number | ''>('')
 const errors = ref<{ anggota?: string; limit?: string }>({})
 const infoBatas = ref('')
 const menyimpan = ref(false)
+const sudahDicoba = ref(false)
 
 const anggotaTerpilih = computed(() => anggotaList.value.find((a) => a.id === anggotaId.value) ?? null)
 
@@ -39,16 +43,21 @@ onMounted(async () => {
 })
 
 function validasi(): boolean {
-  errors.value = {}
-  if (!modeUbah && !anggotaId.value) errors.value.anggota = 'Pilih anggota.'
-  if (limit.value === '' || Number(limit.value) <= 0) errors.value.limit = 'Limit plafon harus lebih dari Rp0.'
-  else if (modeUbah && plafon.value && Number(limit.value) < plafon.value.plafonTerpakai)
-    errors.value.limit = `Limit tidak boleh kurang dari plafon terpakai (${rupiah(plafon.value.plafonTerpakai)}).`
-  return Object.keys(errors.value).length === 0
+  const e: typeof errors.value = {}
+  if (!modeUbah && !anggotaId.value) e.anggota = 'Pilih anggota.'
+  if (limit.value === '' || limit.value <= 0) e.limit = 'Limit plafon harus lebih dari Rp0.'
+  else if (modeUbah && plafon.value && limit.value < plafon.value.plafonTerpakai)
+    e.limit = `Limit tidak boleh kurang dari plafon terpakai (${rupiah(plafon.value.plafonTerpakai)}).`
+  errors.value = e
+  return Object.keys(e).length === 0
 }
+// Setelah percobaan simpan pertama, validasi ulang setiap isian berubah
+watch([anggotaId, limit], () => { if (sudahDicoba.value) validasi() })
 
 async function simpan(): Promise<void> {
-  if (!validasi()) return
+  sudahDicoba.value = true
+  if (!validasi()) { fokusFieldSalah(); return }
+  if (menyimpan.value) return
   menyimpan.value = true
   infoBatas.value = ''
   try {
@@ -58,7 +67,7 @@ async function simpan(): Promise<void> {
     berhasil(modeUbah ? 'Limit plafon berhasil diperbarui.' : 'Plafon berhasil diberikan.')
     await router.push(`/plafon-pinjaman/${hasil.id}`)
   } catch (e) {
-    const pesan = ((e as Partial<AppError>)?.pesan ?? 'Terjadi kesalahan.')
+    const pesan = (e as Partial<AppError>)?.pesan ?? 'Terjadi kesalahan.'
     if (pesan.includes('batas maksimum')) infoBatas.value = pesan
   } finally {
     menyimpan.value = false
@@ -67,32 +76,64 @@ async function simpan(): Promise<void> {
 </script>
 
 <template>
-  <PageHeader :title="modeUbah ? 'Ubah Limit Plafon' : 'Berikan Plafon Pinjaman'" :subtitle="plafonId ?? undefined"
-              :back="modeUbah ? `/plafon-pinjaman/${plafonId}` : '/plafon-pinjaman'" />
-  <form class="ds-card ds-card__body kd2-form" novalidate @submit.prevent="simpan">
-    <FormField v-if="!modeUbah" label="Anggota" required :error="errors.anggota"
-               hint="Hanya anggota berstatus AKTIF. Anggota yang sudah punya plafon tidak dapat dipilih.">
-      <select v-model="anggotaId" class="ds-select">
-        <option value="">Pilih anggota</option>
-        <option v-for="a in anggotaList" :key="a.id" :value="a.id" :disabled="a.plafon !== null">
-          {{ a.nama ?? a.id }} ({{ a.nomorAnggota ?? a.id }}){{ a.plafon ? ' - sudah punya plafon' : '' }}
-        </option>
-      </select>
-    </FormField>
-    <div v-else-if="plafon" class="kd2-info">
-      Anggota: <strong>{{ plafon.anggota.nama ?? plafon.anggota.id }}</strong>.
-      Plafon terpakai saat ini {{ rupiah(plafon.plafonTerpakai) }}.
-    </div>
-    <p v-if="anggotaTerpilih" class="kd2-info">
-      Batas maksimum limit adalah kelipatan total simpanan anggota di layanan Keanggotaan (bawaan 3 kali). Bila limit melebihi batas, angka batasnya ditampilkan di bawah.
-    </p>
-    <FormField label="Limit Plafon (Rp)" required :error="errors.limit">
-      <input v-model.number="limit" type="number" min="1" class="ds-input" />
-    </FormField>
-    <p v-if="infoBatas" class="ds-alert ds-alert--warning">{{ infoBatas }}</p>
-    <div class="kd2-form-actions">
-      <button type="submit" class="ds-btn ds-btn--primary" :disabled="menyimpan">{{ menyimpan ? 'Menyimpan...' : 'Simpan' }}</button>
-      <RouterLink :to="modeUbah ? `/plafon-pinjaman/${plafonId}` : '/plafon-pinjaman'" class="ds-btn ds-btn--secondary">Batal</RouterLink>
+  <PageHeader :title="modeUbah ? 'Ubah Limit Plafon' : 'Berikan Plafon'" :back="kembaliKe"
+              :subtitle="modeUbah ? 'Limit baru berlaku untuk pengajuan berikutnya.' : 'Plafon menjadi batas maksimum pinjaman anggota.'"
+              :crumbs="[{ label: 'Simpan Pinjam' }, { label: 'Plafon Pinjaman', to: '/plafon-pinjaman' },
+                        ...(modeUbah ? [{ label: plafonId!, to: kembaliKe }, { label: 'Ubah' }] : [{ label: 'Berikan' }])]" />
+
+  <form class="ds-card" novalidate @submit.prevent="simpan">
+    <div class="ds-card__body">
+      <div class="kd2-g kd2-g-main" style="gap: var(--mb-space-6)">
+        <div class="ds-form-grid">
+          <FormField v-if="!modeUbah" label="Anggota" required full :error="errors.anggota"
+                     hint="Hanya anggota berstatus Aktif. Anggota yang sudah punya plafon tidak dapat dipilih.">
+            <template #default="{ id }">
+              <select :id="id" v-model="anggotaId" class="ds-select">
+                <option value="">Pilih anggota</option>
+                <option v-for="a in anggotaList" :key="a.id" :value="a.id" :disabled="a.plafon !== null">
+                  {{ a.nama ?? a.id }} · {{ a.nomorAnggota ?? a.id }}{{ a.plafon ? ' (sudah punya plafon)' : '' }}
+                </option>
+              </select>
+            </template>
+          </FormField>
+          <FormField v-else label="Anggota" full>
+            <template #default="{ id }">
+              <input :id="id" class="ds-input" readonly
+                     :value="plafon ? `${plafon.anggota.nama ?? plafon.anggota.id} · ${plafon.anggota.nomorAnggota ?? plafon.anggota.id}` : 'Memuat...'" />
+            </template>
+          </FormField>
+
+          <FormField label="Limit plafon" required full :error="errors.limit">
+            <template #default="{ id }"><RupiahInput :id="id" v-model="limit" placeholder="Contoh: 5.000.000" /></template>
+            <template v-if="modeUbah && plafon" #rule>
+              <div class="ds-rule"><span>Plafon terpakai saat ini (batas bawah)</span><b>{{ rupiah(plafon.plafonTerpakai) }}</b></div>
+            </template>
+            <template v-else-if="anggotaTerpilih" #rule>
+              <div class="ds-rule"><span>Batas maksimum</span><b>3× total simpanan anggota</b></div>
+            </template>
+          </FormField>
+
+          <div v-if="infoBatas" class="ds-alert ds-alert--warning is-full">
+            <AppIcon name="warning" />
+            <div><div class="ds-alert__title">Limit melebihi batas</div>{{ infoBatas }}</div>
+          </div>
+        </div>
+
+        <aside class="ds-summary kd2-sticky">
+          <span class="ds-overline ds-text-muted">Aturan plafon</span>
+          <ul class="ds-body ds-text-secondary kd2-rules">
+            <li>Satu anggota hanya punya satu plafon yang berlaku.</li>
+            <li>Hanya untuk anggota berstatus Aktif di layanan Keanggotaan.</li>
+            <li>Limit maksimum adalah kelipatan total simpanan anggota (bawaan 3 kali). Bila terlewati, angka batasnya ditampilkan.</li>
+            <li>Saat diubah, limit tidak boleh di bawah plafon yang sudah terpakai.</li>
+          </ul>
+        </aside>
+      </div>
+
+      <div class="ds-form-actions">
+        <RouterLink :to="kembaliKe" class="ds-btn ds-btn--secondary">Batal</RouterLink>
+        <button type="submit" class="ds-btn ds-btn--primary" :aria-busy="menyimpan">{{ modeUbah ? 'Simpan Perubahan' : 'Berikan Plafon' }}</button>
+      </div>
     </div>
   </form>
 </template>
