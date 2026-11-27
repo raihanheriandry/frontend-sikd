@@ -53,7 +53,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { guestOnly: true, title: 'Masuk', bare: true, legacy: true },
+      meta: { guestOnly: true, title: 'Masuk', bare: true },
     },
     {
       path: '/profil',
@@ -66,14 +66,13 @@ const router = createRouter({
         menuKey: 'umum.profil',
         kind: 'detail',
         access: { ADMIN: 'M', PENGURUS: 'M', KASIR: 'M', PETUGAS_GUDANG: 'M', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
       path: '/forbidden',
       name: 'forbidden',
       component: ForbiddenView,
-      meta: { title: 'Tidak Diizinkan', bare: true, legacy: true },
+      meta: { title: 'Tidak Diizinkan', bare: true },
     },
 
     // Beranda / Keanggotaan
@@ -89,7 +88,6 @@ const router = createRouter({
         menuKey: 'kd1.beranda',
         kind: 'home',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -104,7 +102,6 @@ const router = createRouter({
         menuKey: 'kd1.beranda',
         kind: 'home',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
 
@@ -517,7 +514,7 @@ const router = createRouter({
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: NotFoundView,
-      meta: { title: 'Halaman Tidak Ditemukan', bare: true, legacy: true },
+      meta: { title: 'Halaman Tidak Ditemukan', bare: true },
     },
   ],
 })

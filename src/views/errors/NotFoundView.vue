@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AppIcon from '@/components/ds/AppIcon.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -15,26 +16,37 @@ const handleGoHome = () => {
 </script>
 
 <template>
-  <div class="notfound-view text-center py-5">
-    <div class="row justify-content-center">
-      <div class="col-12 col-md-6 col-lg-5">
-        <div class="card border-0 shadow-sm p-4">
-          <div class="card-body">
-            <div class="display-1 text-secondary fw-bold mb-2">404</div>
-            <h4 class="fw-bold text-dark mb-2">Halaman Tidak Ditemukan</h4>
-            <p class="text-muted small mb-4">
-              Halaman atau tautan yang Anda cari tidak tersedia dalam sistem informasi koperasi
-              desa.
-            </p>
-
-            <div class="d-flex justify-content-center gap-2">
-              <button class="btn btn-primary fw-semibold" @click="handleGoHome">
-                <i class="bi bi-house-door me-1"></i> Kembali ke Halaman Utama
-              </button>
-            </div>
-          </div>
+  <div class="error-page">
+    <section class="ds-card error-card">
+      <div class="ds-empty">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="magnifying-glass" :size="34" />
         </div>
+        <span class="ds-overline ds-text-secondary">404 · Tidak Ditemukan</span>
+        <h1 class="ds-h2">Halaman tidak ditemukan</h1>
+        <p class="ds-body">
+          Tautan yang kamu buka tidak tersedia atau sudah dipindahkan. Kembali ke halaman utama
+          untuk melanjutkan.
+        </p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="handleGoHome">
+          <AppIcon name="house" :size="16" />
+          <span>Kembali ke Halaman Utama</span>
+        </button>
       </div>
-    </div>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.error-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--mb-space-6) var(--mb-space-4);
+  background: var(--mb-bg-canvas);
+}
+
+.error-card {
+  width: min(460px, 100%);
+}
+</style>

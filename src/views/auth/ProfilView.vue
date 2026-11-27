@@ -1,44 +1,55 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { apiService } from '@/services/api'
-import { formatDateTime } from '@/utils/formatters'
+import { apiService, type Role } from '@/services/api'
+import { useToast } from '@/composables/useToast'
+import { tanggalWaktu } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const authStore = useAuthStore()
+const toast = useToast()
 
-// State for Change Password Form
-const formPassword = ref({
+const ROLE_LABEL: Record<Role, string> = {
+  ADMIN: 'Admin',
+  PENGURUS: 'Pengurus',
+  KASIR: 'Kasir',
+  PETUGAS_GUDANG: 'Petugas Gudang',
+  ANGGOTA: 'Anggota',
+}
+
+const roleLabel = computed(() => (authStore.role ? ROLE_LABEL[authStore.role] : '-'))
+
+const formPassword = reactive({
   passwordLama: '',
   passwordBaru: '',
   konfirmasiPasswordBaru: '',
 })
 
 const passwordLoading = ref(false)
-const passwordError = ref<string | null>(null)
-const passwordSuccess = ref<string | null>(null)
 const validationErrors = ref<Record<string, string>>({})
 
 const validatePasswordForm = (): boolean => {
   validationErrors.value = {}
   let valid = true
 
-  if (!formPassword.value.passwordLama) {
+  if (!formPassword.passwordLama) {
     validationErrors.value.passwordLama = 'Password lama wajib diisi'
     valid = false
   }
 
-  if (!formPassword.value.passwordBaru) {
+  if (!formPassword.passwordBaru) {
     validationErrors.value.passwordBaru = 'Password baru wajib diisi'
     valid = false
-  } else if (formPassword.value.passwordBaru.length < 8) {
+  } else if (formPassword.passwordBaru.length < 8) {
     validationErrors.value.passwordBaru = 'Password baru minimal 8 karakter'
     valid = false
   }
 
-  if (!formPassword.value.konfirmasiPasswordBaru) {
+  if (!formPassword.konfirmasiPasswordBaru) {
     validationErrors.value.konfirmasiPasswordBaru = 'Konfirmasi password baru wajib diisi'
     valid = false
-  } else if (formPassword.value.passwordBaru !== formPassword.value.konfirmasiPasswordBaru) {
+  } else if (formPassword.passwordBaru !== formPassword.konfirmasiPasswordBaru) {
     validationErrors.value.konfirmasiPasswordBaru =
       'Konfirmasi password baru tidak cocok dengan password baru'
     valid = false
@@ -51,271 +62,248 @@ const handleUpdatePassword = async () => {
   if (!validatePasswordForm()) return
 
   passwordLoading.value = true
-  passwordError.value = null
-  passwordSuccess.value = null
-
   try {
     await apiService.updatePassword({
-      passwordLama: formPassword.value.passwordLama,
-      passwordBaru: formPassword.value.passwordBaru,
+      passwordLama: formPassword.passwordLama,
+      passwordBaru: formPassword.passwordBaru,
     })
-    passwordSuccess.value =
-      'Password berhasil diperbarui! Silakan gunakan password baru ini pada login berikutnya.'
-    formPassword.value = {
-      passwordLama: '',
-      passwordBaru: '',
-      konfirmasiPasswordBaru: '',
-    }
+    toast.success(
+      'Password berhasil diperbarui',
+      'Gunakan password baru ini pada saat masuk berikutnya.',
+    )
+    formPassword.passwordLama = ''
+    formPassword.passwordBaru = ''
+    formPassword.konfirmasiPasswordBaru = ''
+    validationErrors.value = {}
   } catch (err: any) {
-    passwordError.value =
-      err.response?.data?.message ||
-      err.message ||
-      'Gagal memperbarui password. Pastikan password lama benar.'
+    // Jangan reset form; ErrorDialog muncul otomatis dari interceptor api.ts
+    if (err?.appError?.fieldErrors) {
+      validationErrors.value = { ...err.appError.fieldErrors }
+    }
   } finally {
     passwordLoading.value = false
   }
 }
 
 onMounted(() => {
-  authStore.fetchProfile()
+  if (authStore.token && authStore.token !== 'dev-token') {
+    authStore.fetchProfile()
+  }
 })
 </script>
 
 <template>
-  <div class="profil-view">
-    <!-- Header -->
-    <div class="mb-4">
-      <h3 class="fw-bold mb-1">
-        <i class="bi bi-person-circle text-primary me-2"></i>Profil Pengguna
-      </h3>
-      <p class="text-muted mb-0">
-        Informasi identitas akun dan pengaturan keamanan kata sandi Anda
-      </p>
-    </div>
+  <div class="profil-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-umum" /></svg>
+        </div>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Umum</li>
+            <li aria-current="page">Profil Saya</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Profil Saya</h1>
+            <StatusBadge :code="authStore.user?.isAktif ? 'AKTIF' : 'NONAKTIF'" />
+          </div>
+          <p class="ds-page-header__desc">
+            Informasi identitas akun dan pengaturan keamanan kata sandi kamu.
+          </p>
+        </div>
+      </div>
+    </header>
 
-    <div class="row g-4">
-      <!-- Profile Information Card -->
-      <div class="col-12 col-lg-5">
-        <div class="card border-0 shadow-sm h-100">
-          <div
-            class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center"
-          >
-            <h5 class="fw-bold mb-0 text-dark">
-              <i class="bi bi-card-text text-primary me-2"></i>Informasi Akun
-            </h5>
-            <span
-              class="badge"
-              :class="authStore.user?.isAktif ? 'bg-success text-white' : 'bg-danger text-white'"
-            >
-              {{ authStore.user?.isAktif ? 'Akun Aktif' : 'Nonaktif' }}
+    <div class="profil-grid">
+      <!-- Informasi Akun -->
+      <section class="ds-card">
+        <div class="ds-card__head">
+          <h2 class="ds-h3">Informasi Akun</h2>
+        </div>
+
+        <div class="ds-card__body">
+          <div class="profil-identity">
+            <span class="profil-avatar" aria-hidden="true">
+              <AppIcon name="user" weight="fill" :size="28" />
             </span>
+            <div>
+              <div class="ds-h2">{{ authStore.nama || '-' }}</div>
+              <div class="ds-code ds-text-secondary">@{{ authStore.username || '-' }}</div>
+            </div>
           </div>
 
-          <div class="card-body p-4">
-            <div class="text-center py-3 border-bottom mb-4">
-              <div
-                class="avatar-box d-inline-flex align-items-center justify-content-center bg-light text-primary border mb-2"
+          <dl class="ds-dl">
+            <div>
+              <dt>ID Akun</dt>
+              <dd class="ds-code">{{ authStore.user?.id || '-' }}</dd>
+            </div>
+            <div>
+              <dt>Role</dt>
+              <dd>{{ roleLabel }}</dd>
+            </div>
+            <div v-if="authStore.role === 'ANGGOTA'">
+              <dt>ID Anggota Terikat</dt>
+              <dd class="profil-binding">
+                <span class="ds-code">{{ authStore.user?.anggotaId || '-' }}</span>
+                <RouterLink
+                  v-if="authStore.user?.anggotaId"
+                  :to="{ name: 'anggota-detail', params: { id: authStore.user.anggotaId } }"
+                >
+                  Lihat Keanggotaan Saya
+                </RouterLink>
+              </dd>
+            </div>
+            <div v-else-if="authStore.role === 'KASIR'">
+              <dt>Penugasan Gerai</dt>
+              <dd class="ds-code">{{ authStore.user?.geraiId || '-' }}</dd>
+            </div>
+            <div v-else-if="authStore.role === 'PETUGAS_GUDANG'">
+              <dt>Penugasan Gudang</dt>
+              <dd class="ds-code">{{ authStore.user?.gudangId || '-' }}</dd>
+            </div>
+            <div v-else>
+              <dt>Cakupan Akses</dt>
+              <dd>Operasional koperasi desa</dd>
+            </div>
+            <div v-if="authStore.user?.createdAt">
+              <dt>Terdaftar Pada</dt>
+              <dd>{{ tanggalWaktu(authStore.user.createdAt) }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Ganti Password -->
+      <section class="ds-card">
+        <div class="ds-card__head">
+          <div>
+            <h2 class="ds-h3">Ganti Kata Sandi</h2>
+            <p class="ds-caption">Perbarui kata sandi akun kamu secara berkala untuk menjaga keamanan.</p>
+          </div>
+        </div>
+
+        <div class="ds-card__body">
+          <form class="password-form" novalidate @submit.prevent="handleUpdatePassword">
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.passwordLama }">
+              <label for="passwordLama" class="ds-field__label">
+                Password Lama <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="passwordLama"
+                v-model="formPassword.passwordLama"
+                type="password"
+                class="ds-input"
+                placeholder="Masukkan password saat ini"
+                :disabled="passwordLoading"
+                autocomplete="current-password"
+              />
+              <div v-if="validationErrors.passwordLama" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.passwordLama }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.passwordBaru }">
+              <label for="passwordBaru" class="ds-field__label">
+                Password Baru <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="passwordBaru"
+                v-model="formPassword.passwordBaru"
+                type="password"
+                class="ds-input"
+                placeholder="Minimal 8 karakter"
+                :disabled="passwordLoading"
+                autocomplete="new-password"
+              />
+              <div class="ds-field__hint">Password baru harus terdiri dari minimal 8 karakter.</div>
+              <div v-if="validationErrors.passwordBaru" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.passwordBaru }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.konfirmasiPasswordBaru }">
+              <label for="konfirmasiPasswordBaru" class="ds-field__label">
+                Konfirmasi Password Baru <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="konfirmasiPasswordBaru"
+                v-model="formPassword.konfirmasiPasswordBaru"
+                type="password"
+                class="ds-input"
+                placeholder="Ulangi password baru"
+                :disabled="passwordLoading"
+                autocomplete="new-password"
+              />
+              <div v-if="validationErrors.konfirmasiPasswordBaru" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.konfirmasiPasswordBaru }}</span>
+              </div>
+            </div>
+
+            <div class="ds-form-actions">
+              <button
+                type="submit"
+                class="ds-btn ds-btn--primary"
+                :disabled="passwordLoading"
+                :aria-busy="passwordLoading"
               >
-                <i class="bi bi-person-fill fs-1"></i>
-              </div>
-              <h4 class="fw-bold text-dark mb-0">{{ authStore.nama || '-' }}</h4>
-              <p class="text-muted small font-monospace mb-2">@{{ authStore.username }}</p>
-              <span class="badge bg-primary px-3 py-2 fw-semibold fs-6">
-                {{ authStore.role }}
-              </span>
+                <AppIcon name="check" :size="16" />
+                <span>Perbarui Password</span>
+              </button>
             </div>
-
-            <!-- Profile Details List -->
-            <div class="d-flex flex-column gap-3">
-              <div>
-                <span class="text-muted small d-block">ID Akun Sistem</span>
-                <span class="fw-bold font-monospace text-primary fs-6">{{
-                  authStore.user?.id || '-'
-                }}</span>
-              </div>
-
-              <!-- Contextual Binding Entity -->
-              <div v-if="authStore.role === 'ANGGOTA'">
-                <span class="text-muted small d-block">ID Anggota Terikat</span>
-                <div class="d-flex align-items-center gap-2 mt-1">
-                  <span class="fw-bold font-monospace text-dark fs-6">{{
-                    authStore.user?.anggotaId || '-'
-                  }}</span>
-                  <RouterLink
-                    v-if="authStore.user?.anggotaId"
-                    :to="`/anggota/${authStore.user.anggotaId}`"
-                    class="btn btn-sm btn-outline-primary"
-                  >
-                    <i class="bi bi-person-vcard text-primary me-1"></i> Keanggotaan Saya
-                  </RouterLink>
-                </div>
-              </div>
-
-              <div v-else-if="authStore.role === 'KASIR'">
-                <span class="text-muted small d-block">Penugasan Gerai (KD3)</span>
-                <span class="fw-bold font-monospace text-dark fs-6">{{
-                  authStore.user?.geraiId || '-'
-                }}</span>
-              </div>
-
-              <div v-else-if="authStore.role === 'PETUGAS_GUDANG'">
-                <span class="text-muted small d-block">Penugasan Gudang (KD4)</span>
-                <span class="fw-bold font-monospace text-dark fs-6">{{
-                  authStore.user?.gudangId || '-'
-                }}</span>
-              </div>
-
-              <div v-else>
-                <span class="text-muted small d-block">Penugasan Operasional</span>
-                <span class="text-secondary small"
-                  >Akses administratif penuh modul koperasi desa</span
-                >
-              </div>
-
-              <div v-if="authStore.user?.createdAt">
-                <span class="text-muted small d-block">Terdaftar Pada</span>
-                <span class="text-dark small">{{ formatDateTime(authStore.user.createdAt) }}</span>
-              </div>
-            </div>
-          </div>
+          </form>
         </div>
-      </div>
-
-      <!-- Change Password Card -->
-      <div class="col-12 col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-header bg-white py-3 border-bottom">
-            <h5 class="fw-bold mb-0 text-dark">
-              <i class="bi bi-key text-primary me-2"></i>Ganti Kata Sandi
-            </h5>
-            <small class="text-muted"
-              >Perbarui kata sandi akun Anda secara berkala untuk menjaga keamanan</small
-            >
-          </div>
-
-          <div class="card-body p-4">
-            <!-- Success Alert -->
-            <div
-              v-if="passwordSuccess"
-              class="alert alert-success alert-dismissible fade show border-0 border-start border-success border-4"
-              role="alert"
-            >
-              <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-check-circle-fill text-success fs-5"></i>
-                <div>{{ passwordSuccess }}</div>
-              </div>
-              <button type="button" class="btn-close" @click="passwordSuccess = null"></button>
-            </div>
-
-            <!-- Error Alert -->
-            <div
-              v-if="passwordError"
-              class="alert alert-danger alert-dismissible fade show border-0 border-start border-danger border-4"
-              role="alert"
-            >
-              <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-x-circle-fill text-danger fs-5"></i>
-                <div>{{ passwordError }}</div>
-              </div>
-              <button type="button" class="btn-close" @click="passwordError = null"></button>
-            </div>
-
-            <form @submit.prevent="handleUpdatePassword">
-              <!-- Password Lama -->
-              <div class="mb-3">
-                <label for="passwordLama" class="form-label small fw-semibold text-dark">
-                  Password Lama <span class="text-danger">*</span>
-                </label>
-                <input
-                  id="passwordLama"
-                  type="password"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.passwordLama }"
-                  placeholder="Masukkan password saat ini"
-                  v-model="formPassword.passwordLama"
-                  :disabled="passwordLoading"
-                  autocomplete="current-password"
-                />
-                <div v-if="validationErrors.passwordLama" class="invalid-feedback">
-                  {{ validationErrors.passwordLama }}
-                </div>
-              </div>
-
-              <!-- Password Baru -->
-              <div class="mb-3">
-                <label for="passwordBaru" class="form-label small fw-semibold text-dark">
-                  Password Baru <span class="text-danger">*</span>
-                </label>
-                <input
-                  id="passwordBaru"
-                  type="password"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.passwordBaru }"
-                  placeholder="Minimal 8 karakter"
-                  v-model="formPassword.passwordBaru"
-                  :disabled="passwordLoading"
-                  autocomplete="new-password"
-                />
-                <div v-if="validationErrors.passwordBaru" class="invalid-feedback">
-                  {{ validationErrors.passwordBaru }}
-                </div>
-                <small class="text-muted extra-small">
-                  Password baru harus terdiri dari minimal 8 karakter.
-                </small>
-              </div>
-
-              <!-- Konfirmasi Password Baru -->
-              <div class="mb-4">
-                <label for="konfirmasiPasswordBaru" class="form-label small fw-semibold text-dark">
-                  Konfirmasi Password Baru <span class="text-danger">*</span>
-                </label>
-                <input
-                  id="konfirmasiPasswordBaru"
-                  type="password"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.konfirmasiPasswordBaru }"
-                  placeholder="Ulangi password baru"
-                  v-model="formPassword.konfirmasiPasswordBaru"
-                  :disabled="passwordLoading"
-                  autocomplete="new-password"
-                />
-                <div v-if="validationErrors.konfirmasiPasswordBaru" class="invalid-feedback">
-                  {{ validationErrors.konfirmasiPasswordBaru }}
-                </div>
-              </div>
-
-              <!-- Submit Button -->
-              <div class="d-flex justify-content-end">
-                <button
-                  type="submit"
-                  class="btn btn-primary px-4 fw-semibold d-flex align-items-center gap-2"
-                  :disabled="passwordLoading"
-                >
-                  <span
-                    v-if="passwordLoading"
-                    class="spinner-border spinner-border-sm"
-                    role="status"
-                  ></span>
-                  <i v-else class="bi bi-check-lg me-1"></i>
-                  <span>{{ passwordLoading ? 'Menyimpan...' : 'Perbarui Password' }}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.avatar-box {
-  width: 72px;
-  height: 72px;
-  border-radius: 0;
+.profil-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--mb-space-6);
+  align-items: start;
 }
 
-.extra-small {
-  font-size: 0.75rem;
+@media (max-width: 1023px) {
+  .profil-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profil-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-4);
+  padding-bottom: var(--mb-space-5);
+  margin-bottom: var(--mb-space-3);
+  border-bottom: 1px solid var(--mb-border);
+}
+
+.profil-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--mb-radius-full);
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--mb-primary-soft);
+  color: var(--mb-primary);
+}
+
+.profil-binding {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mb-space-1);
+}
+
+.password-form {
+  display: grid;
+  gap: var(--mb-space-4);
 }
 </style>

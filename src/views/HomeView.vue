@@ -1,331 +1,282 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiService, type DashboardStats } from '@/services/api'
-import { formatRupiah } from '@/utils/formatters'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { angkaId, rupiah } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const router = useRouter()
-const stats = ref<DashboardStats | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
+const { canWrite } = useAccess()
 
-const fetchDashboard = async () => {
-  loading.value = true
-  error.value = null
-  try {
+const {
+  data: stats,
+  state,
+  retry,
+} = useAsync<DashboardStats>(
+  async () => {
     const res = await apiService.getDashboard()
-    stats.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat ringkasan beranda'
-  } finally {
-    loading.value = false
-  }
-}
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
+
+const statusCards = computed(() => {
+  const s = stats.value
+  if (!s) return []
+  return [
+    {
+      status: 'MENUNGGU_VERIFIKASI',
+      label: 'Menunggu Verifikasi',
+      desc: 'Calon anggota baru yang menunggu pemeriksaan berkas',
+      count: s.waitingVerificationCount,
+    },
+    {
+      status: 'MENUNGGU_SETORAN_POKOK',
+      label: 'Menunggu Setoran Pokok',
+      desc: 'Sudah terverifikasi, belum menyetor simpanan pokok',
+      count: s.waitingPokokCount,
+    },
+    {
+      status: 'AKTIF',
+      label: 'Anggota Aktif',
+      desc: 'Anggota sah yang berhak penuh atas layanan koperasi',
+      count: s.activeCount,
+    },
+    {
+      status: 'DIBEKUKAN',
+      label: 'Dibekukan',
+      desc: 'Akses layanan dihentikan sementara',
+      count: s.frozenCount,
+    },
+    {
+      status: 'NONAKTIF',
+      label: 'Nonaktif',
+      desc: 'Dinonaktifkan karena tunggakan simpanan wajib',
+      count: s.inactiveCount,
+    },
+  ]
+})
 
 const navigateToAnggota = (status: string) => {
-  router.push({ path: '/anggota', query: { status } })
+  router.push({ name: 'anggota-list', query: { status } })
 }
-
-onMounted(() => {
-  fetchDashboard()
-})
 </script>
 
 <template>
-  <div class="home-view-minimal">
-    <div class="hero-box p-4 p-md-5 mb-4 text-white">
-      <div class="container-fluid p-0">
-        <div
-          class="d-inline-block px-2 py-1 mb-2 bg-danger text-white small fw-bold text-uppercase tag-koperasi"
-        >
-          SIKopDes &bull; Desa Merah Biru
+  <div class="beranda-page">
+    <!-- Page Header -->
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
         </div>
-        <h1 class="display-6 fw-bold mb-2">Selamat Datang di SIKopDes</h1>
-        <p class="col-md-9 fs-6 text-light-gray mb-4">
-          Sistem Informasi Pengelolaan Keanggotaan dan Transaksi Simpanan Koperasi Desa.
-        </p>
-
-        <!-- Quick Action Buttons: Minimalist Kotak (No extra icons) -->
-        <div class="d-flex flex-wrap gap-2">
-          <RouterLink to="/anggota/create" class="btn btn-danger btn-kotak fw-semibold">
-            Tambah Anggota Baru
-          </RouterLink>
-          <RouterLink to="/simpanan/create" class="btn btn-outline-light btn-kotak">
-            Catat Simpanan
-          </RouterLink>
-          <RouterLink to="/simpanan/kepatuhan" class="btn btn-outline-light btn-kotak">
-            Cek Kepatuhan
-          </RouterLink>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li aria-current="page">Beranda</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Beranda Keanggotaan</h1>
+          </div>
+          <p class="ds-page-header__desc">
+            Ringkasan status keanggotaan dan akumulasi setoran simpanan bulan berjalan.
+          </p>
         </div>
       </div>
-    </div>
 
-    <!-- Alert Message -->
-    <div
-      v-if="error"
-      class="alert alert-danger alert-dismissible fade show rounded-0 border-start border-danger border-4 mb-4"
-      role="alert"
-    >
-      <strong>Terjadi Kesalahan:</strong> {{ error }}
-      <button type="button" class="btn-close" @click="error = null"></button>
-    </div>
+      <div class="ds-page-header__actions">
+        <RouterLink v-if="canWrite" :to="{ name: 'anggota-create' }" class="ds-btn ds-btn--primary">
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Anggota</span>
+        </RouterLink>
+        <RouterLink
+          v-if="canWrite"
+          :to="{ name: 'simpanan-create' }"
+          class="ds-btn ds-btn--secondary"
+        >
+          <AppIcon name="wallet" :size="16" />
+          <span>Catat Simpanan</span>
+        </RouterLink>
+        <RouterLink :to="{ name: 'simpanan-kepatuhan' }" class="ds-btn ds-btn--secondary">
+          <AppIcon name="check" :size="16" />
+          <span>Cek Kepatuhan</span>
+        </RouterLink>
+      </div>
+    </header>
 
     <!-- Loading State -->
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-danger" role="status">
-        <span class="visually-hidden">Memuat data...</span>
+    <div v-if="state === 'loading'" class="beranda-sections">
+      <div class="ds-card">
+        <div class="ds-card__body beranda-skeleton-hero">
+          <span class="ds-skeleton" style="width: 30%; height: 14px" />
+          <span class="ds-skeleton" style="width: 45%; height: 32px" />
+          <span class="ds-skeleton" style="width: 55%; height: 12px" />
+        </div>
       </div>
-      <p class="mt-2 text-muted small">Memuat ringkasan beranda...</p>
+
+      <div class="status-grid">
+        <div v-for="n in 5" :key="n" class="ds-stat">
+          <span class="ds-skeleton" style="width: 50%; height: 22px" />
+          <span class="ds-skeleton" style="width: 35%; height: 32px" />
+          <span class="ds-skeleton" style="width: 80%; height: 12px" />
+        </div>
+      </div>
     </div>
 
-    <!-- Content -->
-    <div v-else-if="stats">
-      <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-        <h5 class="fw-bold mb-0 text-dark text-uppercase section-heading">Ringkasan Keanggotaan</h5>
-        <small class="text-muted">Klik kartu untuk lihat anggota</small>
+    <!-- Error State -->
+    <section v-else-if="state === 'error'" class="ds-card">
+      <div class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
+        </div>
+        <h2 class="ds-h3">Gagal memuat ringkasan beranda</h2>
+        <p class="ds-body">
+          Data keanggotaan belum dapat diambil saat ini. Periksa koneksi atau coba muat ulang.
+        </p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
       </div>
+    </section>
 
-      <div class="row g-3 mb-4">
-        <!-- 1. Menunggu Verifikasi -->
-        <div class="col-12 col-sm-6 col-lg-4 col-xl">
-          <div
-            class="status-card-square card h-100 border-0 border-top border-warning border-3"
-            role="button"
-            @click="navigateToAnggota('MENUNGGU_VERIFIKASI')"
-          >
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge-kotak badge-warning-soft">Verifikasi</span>
-              </div>
-              <h3 class="fw-bold mb-0 text-dark">{{ stats.waitingVerificationCount }}</h3>
-              <div class="small fw-semibold text-secondary mt-1">Menunggu Verifikasi</div>
-              <div class="text-muted extra-small mt-1">Calon anggota mendaftar</div>
-            </div>
-          </div>
+    <!-- Empty State -->
+    <section v-else-if="state === 'empty'" class="ds-card">
+      <div class="ds-empty">
+        <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
         </div>
-
-        <!-- 2. Menunggu Setoran Pokok -->
-        <div class="col-12 col-sm-6 col-lg-4 col-xl">
-          <div
-            class="status-card-square card h-100 border-0 border-top border-info border-3"
-            role="button"
-            @click="navigateToAnggota('MENUNGGU_SETORAN_POKOK')"
-          >
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge-kotak badge-info-soft">Setoran Pokok</span>
-              </div>
-              <h3 class="fw-bold mb-0 text-dark">{{ stats.waitingPokokCount }}</h3>
-              <div class="small fw-semibold text-secondary mt-1">Menunggu Setoran Pokok</div>
-              <div class="text-muted extra-small mt-1">Belum bayar pokok</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Aktif -->
-        <div class="col-12 col-sm-6 col-lg-4 col-xl">
-          <div
-            class="status-card-square card h-100 border-0 border-top border-success border-3"
-            role="button"
-            @click="navigateToAnggota('AKTIF')"
-          >
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge-kotak badge-success-soft">Aktif</span>
-              </div>
-              <h3 class="fw-bold mb-0 text-dark">{{ stats.activeCount }}</h3>
-              <div class="small fw-semibold text-secondary mt-1">Anggota Aktif</div>
-              <div class="text-muted extra-small mt-1">Anggota sah &amp; aktif</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4. Dibekukan -->
-        <div class="col-12 col-sm-6 col-lg-4 col-xl">
-          <div
-            class="status-card-square card h-100 border-0 border-top border-secondary border-3"
-            role="button"
-            @click="navigateToAnggota('DIBEKUKAN')"
-          >
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge-kotak badge-secondary-soft">Dibekukan</span>
-              </div>
-              <h3 class="fw-bold mb-0 text-dark">{{ stats.frozenCount }}</h3>
-              <div class="small fw-semibold text-secondary mt-1">Dibekukan</div>
-              <div class="text-muted extra-small mt-1">Layanan dihentikan</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 5. Nonaktif -->
-        <div class="col-12 col-sm-6 col-lg-4 col-xl">
-          <div
-            class="status-card-square card h-100 border-0 border-top border-danger border-3"
-            role="button"
-            @click="navigateToAnggota('NONAKTIF')"
-          >
-            <div class="card-body p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge-kotak badge-danger-soft">Nonaktif</span>
-              </div>
-              <h3 class="fw-bold mb-0 text-dark">{{ stats.inactiveCount }}</h3>
-              <div class="small fw-semibold text-secondary mt-1">Nonaktif</div>
-              <div class="text-muted extra-small mt-1">Menunggak simpanan</div>
-            </div>
-          </div>
-        </div>
+        <h2 class="ds-h3">Belum ada data keanggotaan</h2>
+        <p class="ds-body">
+          Daftarkan anggota pertama untuk mulai mencatat simpanan dan memantau kepatuhan.
+        </p>
+        <RouterLink v-if="canWrite" :to="{ name: 'anggota-create' }" class="ds-btn ds-btn--primary">
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Anggota</span>
+        </RouterLink>
       </div>
+    </section>
 
-      <div class="financial-box-square card border-0 border-start border-danger border-4 mb-4">
-        <div class="card-body p-4">
-          <div class="row align-items-center">
-            <div class="col-md-7">
-              <div class="text-danger small fw-bold text-uppercase tracking-wide mb-1">
-                Total Setoran Simpanan Bulan Ini
+    <!-- Success State -->
+    <div v-else-if="stats" class="beranda-sections">
+      <!-- Total Simpanan Bulan Berjalan -->
+      <section class="ds-stat ds-mod ds-mod--kd1 highlight-card">
+        <div class="highlight-card__content">
+          <div class="ds-stat__top ds-stat__top--3d">
+            <div>
+              <span class="ds-overline ds-text-secondary">Simpanan Bulan Berjalan</span>
+              <div class="ds-kpi highlight-card__value">
+                {{ rupiah(stats.totalCurrentMonthSimpanan) }}
               </div>
-              <p class="text-muted small mb-0">
-                Akumulasi seluruh setoran simpanan (pokok, wajib, dan sukarela) pada bulan kalender
-                berjalan.
+              <p class="ds-caption">
+                Akumulasi seluruh setoran simpanan pokok, wajib, dan sukarela aktif pada bulan ini.
               </p>
             </div>
-            <div class="col-md-5 text-md-end mt-3 mt-md-0">
-              <div class="fs-2 fw-bold text-dark mb-2">
-                {{ formatRupiah(stats.totalCurrentMonthSimpanan) }}
-              </div>
-              <RouterLink
-                to="/simpanan"
-                class="btn btn-sm btn-outline-danger btn-kotak fw-semibold"
-              >
-                Lihat Seluruh Transaksi &rarr;
-              </RouterLink>
-            </div>
+            <svg class="ds-icon3d" viewBox="0 0 64 64" aria-hidden="true">
+              <use href="#x3d-wallet" />
+            </svg>
+          </div>
+          <div class="ds-stat__foot">
+            <RouterLink :to="{ name: 'simpanan-list' }">Lihat semua transaksi simpanan</RouterLink>
           </div>
         </div>
-      </div>
+      </section>
+
+      <!-- Ringkasan Jumlah Anggota per Status -->
+      <section class="beranda-group">
+        <div class="beranda-group__head">
+          <h2 class="ds-h3">Ringkasan Keanggotaan</h2>
+          <span class="ds-caption">Pilih kartu untuk membuka daftar anggota berdasarkan status</span>
+        </div>
+
+        <div class="status-grid">
+          <button
+            v-for="item in statusCards"
+            :key="item.status"
+            type="button"
+            class="ds-stat status-card"
+            @click="navigateToAnggota(item.status)"
+          >
+            <div class="ds-stat__top">
+              <span class="ds-stat__label">{{ item.label }}</span>
+              <StatusBadge :code="item.status" />
+            </div>
+            <div class="ds-stat__value ds-num">{{ angkaId(item.count) }}</div>
+            <div class="ds-stat__foot">{{ item.desc }}</div>
+          </button>
+        </div>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.home-view-minimal,
-.home-view-minimal * {
-  border-radius: 0 !important;
+.beranda-sections {
+  display: grid;
+  gap: var(--mb-space-6);
 }
 
-.hero-box {
-  background: linear-gradient(135deg, #1e232a 0%, #2b303a 50%, #8b1e28 100%);
-  border: 1px solid #374151;
+.beranda-skeleton-hero {
+  display: grid;
+  gap: var(--mb-space-3);
 }
 
-.text-light-gray {
-  color: #d1d5db;
+.highlight-card__content {
+  display: grid;
+  gap: var(--mb-space-3);
 }
 
-.tag-koperasi {
-  font-size: 0.72rem;
-  letter-spacing: 0.5px;
+.highlight-card__value {
+  margin: var(--mb-space-2) 0 var(--mb-space-1);
 }
 
-/* Button Kotak */
-.btn-kotak {
-  border-radius: 0 !important;
-  padding: 0.5rem 1.15rem;
-  transition: all 0.15s ease-in-out;
+.beranda-group {
+  display: grid;
+  gap: var(--mb-space-4);
 }
 
-.btn-danger {
-  background-color: #b91c1c;
-  border-color: #b91c1c;
+.beranda-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
 }
 
-.btn-danger:hover {
-  background-color: #991b1b;
-  border-color: #991b1b;
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mb-space-4);
 }
 
-.btn-outline-danger {
-  color: #b91c1c;
-  border-color: #b91c1c;
+@media (max-width: 1023px) {
+  .status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.btn-outline-danger:hover {
-  background-color: #b91c1c;
-  border-color: #b91c1c;
-  color: #ffffff;
+@media (max-width: 639px) {
+  .status-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-/* Section Heading */
-.section-heading {
-  font-size: 0.95rem;
-  letter-spacing: 0.5px;
-}
-
-.tracking-wide {
-  letter-spacing: 0.5px;
-}
-
-.status-card-square {
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
+.status-card {
+  width: 100%;
+  text-align: left;
   cursor: pointer;
+  transition:
+    border-color var(--mb-dur-fast) var(--mb-ease),
+    background var(--mb-dur-fast) var(--mb-ease);
 }
 
-.status-card-square:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-  border-color: #d1d5db !important;
+.status-card:hover {
+  border-color: var(--mb-biru-300);
+  background: var(--mb-bg-subtle);
 }
 
-/* Badges Kotak */
-.badge-kotak {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  padding: 0.2rem 0.5rem;
-  border-radius: 0 !important;
-}
-
-.badge-warning-soft {
-  background-color: #fef3c7;
-  color: #92400e;
-}
-
-.badge-info-soft {
-  background-color: #e0f2fe;
-  color: #075985;
-}
-
-.badge-success-soft {
-  background-color: #dcfce7;
-  color: #166534;
-}
-
-.badge-secondary-soft {
-  background-color: #f1f5f9;
-  color: #475569;
-}
-
-.badge-danger-soft {
-  background-color: #fee2e2;
-  color: #991b1b;
-}
-
-.extra-small {
-  font-size: 0.75rem;
-}
-
-/* Financial Box Square */
-.financial-box-square {
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+.status-card:focus-visible {
+  outline: none;
+  box-shadow: var(--mb-ring);
 }
 </style>
