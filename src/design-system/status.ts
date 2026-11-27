@@ -83,6 +83,8 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   KELUAR: { label: 'Keluar', tone: 'neutral' },
   KEDALUWARSA: { label: 'Kedaluwarsa', tone: 'neutral' },
   BELUM_DIEVALUASI: { label: 'Belum Dievaluasi', tone: 'neutral' },
+  BELUM_DIBAYAR: { label: 'Belum Dibayar', tone: 'neutral' },
+  DIHAPUS: { label: 'Dihapus', tone: 'neutral' },
 }
 
 /** Ubah KODE_STATUS menjadi "Kode Status" untuk kode yang belum terdaftar. */
