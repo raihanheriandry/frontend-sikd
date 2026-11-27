@@ -10,6 +10,7 @@ const menu: MenuGroup = {
     { key: 'anggota', label: 'Anggota & Plafon', to: 'kd2.anggota.list', icon: 'users-three', access: { ADMIN: 'L', PENGURUS: 'L' } },
     { key: 'anggota-saya', match: 'anggota', label: 'Ringkasan Pinjaman Saya', to: 'kd2.anggota.detail', icon: 'users-three', access: { ANGGOTA: 'M' }, param: 'anggotaId' },
     { key: 'plafon', label: 'Plafon Pinjaman', to: 'kd2.plafon.list', icon: 'wallet', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+    { key: 'pengajuan', label: 'Pengajuan', to: 'kd2.pengajuan.list', icon: 'file-text', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   ],
 }
 

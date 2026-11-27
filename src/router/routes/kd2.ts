@@ -1,10 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import '@/modules/kd2/kd2.css'
 
-/**
- * Rute modul Simpan Pinjam (KD2). Path sesuai kolom Rute backlog sheet FE (PBI-FE-KD2-01 sampai 15).
- * Role per rute sama dengan hak akses endpoint back end KD2.
- */
 const routes: RouteRecordRaw[] = [
   {
     path: '/simpan-pinjam',
@@ -47,6 +43,24 @@ const routes: RouteRecordRaw[] = [
     name: 'kd2.plafon.edit',
     component: () => import('@/modules/kd2/pages/PlafonFormPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Ubah Plafon', module: 'kd2', menuKey: 'kd2.plafon', kind: 'form', access: { ADMIN: 'K', PENGURUS: 'K' } },
+  },
+  {
+    path: '/pengajuan',
+    name: 'kd2.pengajuan.list',
+    component: () => import('@/modules/kd2/pages/PengajuanListPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Daftar Pengajuan', module: 'kd2', menuKey: 'kd2.pengajuan', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
+    path: '/pengajuan/create',
+    name: 'kd2.pengajuan.create',
+    component: () => import('@/modules/kd2/pages/PengajuanCreatePage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Ajukan Pinjaman', module: 'kd2', menuKey: 'kd2.pengajuan', kind: 'form', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
+    path: '/pengajuan/:id',
+    name: 'kd2.pengajuan.detail',
+    component: () => import('@/modules/kd2/pages/PengajuanDetailPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pengajuan', module: 'kd2', menuKey: 'kd2.pengajuan', kind: 'detail', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   },
 ]
 
