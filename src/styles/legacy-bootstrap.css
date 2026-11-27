@@ -1,0 +1,135 @@
+/* =====================================================================
+   SIKopDes — Gaya lama halaman KD1 (Bootstrap), masa transisi
+   File: src/styles/legacy-bootstrap.css
+   Dipindahkan dari <style> global di App.vue (feat/kd1), lalu dibatasi ke
+   pembungkus .legacy-bs supaya TIDAK mengganggu halaman Merah Biru.
+   .legacy-bs dipasang otomatis oleh AppLayout/App.vue untuk rute ber-meta.legacy.
+   Hapus file ini (dan Bootstrap di index.html) setelah semua halaman KD1
+   memakai kelas ds-*.
+   ===================================================================== */
+
+.legacy-bs *,
+.legacy-bs *::before,
+.legacy-bs *::after {
+  border-radius: 0 !important;
+}
+
+/* Halaman tanpa sidebar (login, 403, 404): latar abu-abu seperti sebelumnya */
+div.legacy-bs {
+  min-height: 100vh;
+  background-color: #e5e7eb;
+}
+
+.legacy-bs {
+  color: #1f2937;
+}
+
+.legacy-bs .card {
+  border-radius: 0 !important;
+  border: 1px solid #e2e5e9 !important;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+.legacy-bs .card-header {
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #e5e7eb !important;
+  font-weight: 600;
+  border-radius: 0 !important;
+}
+
+.legacy-bs .btn {
+  border-radius: 0 !important;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  transition: all 0.15s ease-in-out;
+}
+
+.legacy-bs .btn-primary {
+  background-color: #b91c1c !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+.legacy-bs .btn-primary:hover,
+.legacy-bs .btn-primary:focus,
+.legacy-bs .btn-primary:active {
+  background-color: #991b1b !important;
+  border-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+.legacy-bs .btn-outline-primary {
+  color: #b91c1c !important;
+  border-color: #b91c1c !important;
+  background-color: transparent !important;
+}
+
+.legacy-bs .btn-outline-primary:hover,
+.legacy-bs .btn-outline-primary:focus,
+.legacy-bs .btn-outline-primary:active {
+  background-color: #b91c1c !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+.legacy-bs .btn-danger {
+  background-color: #b91c1c !important;
+  border-color: #b91c1c !important;
+}
+
+.legacy-bs .btn-danger:hover {
+  background-color: #991b1b !important;
+  border-color: #991b1b !important;
+}
+
+.legacy-bs .form-control,
+.legacy-bs .form-select,
+.legacy-bs .input-group-text {
+  border-radius: 0 !important;
+  border-color: #d1d5db;
+}
+
+.legacy-bs .form-control:focus,
+.legacy-bs .form-select:focus {
+  border-color: #b91c1c !important;
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.15) !important;
+}
+
+.legacy-bs .table th {
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background-color: #f8f9fa;
+  color: #374151;
+  border-bottom: 2px solid #e5e7eb !important;
+}
+
+.legacy-bs .badge {
+  border-radius: 0 !important;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.legacy-bs .text-primary {
+  color: #b91c1c !important;
+}
+
+.legacy-bs .border-primary {
+  border-color: #b91c1c !important;
+}
+
+.legacy-bs .dropdown-menu {
+  border-radius: 0 !important;
+  border: 1px solid #e5e7eb !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+
+.legacy-bs .alert {
+  border-radius: 0 !important;
+}
+
+.legacy-bs .modal-content {
+  border-radius: 0 !important;
+}

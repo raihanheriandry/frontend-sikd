@@ -42,6 +42,9 @@ import SHUSayaView from '@/views/tutup-buku/SHUSayaView.vue'
 import PenarikanListView from '@/views/penarikan/PenarikanListView.vue'
 import PenarikanCreateView from '@/views/penarikan/PenarikanCreateView.vue'
 
+// Rute modul lain dimuat otomatis dari src/router/routes/kdX.ts
+import { modulRoutes } from './modules'
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -50,18 +53,19 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, title: 'Masuk', bare: true, legacy: true },
     },
     {
       path: '/profil',
       name: 'profil',
       component: ProfilView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: 'Profil Saya', module: 'umum', menuKey: 'umum.profil', legacy: true },
     },
     {
       path: '/forbidden',
       name: 'forbidden',
       component: ForbiddenView,
+      meta: { title: 'Tidak Diizinkan', bare: true, legacy: true },
     },
 
     // Beranda / Keanggotaan
@@ -69,13 +73,13 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Beranda Keanggotaan', module: 'kd1', menuKey: 'kd1.beranda', legacy: true },
     },
     {
       path: '/keanggotaan',
       name: 'keanggotaan',
       component: HomeView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Beranda Keanggotaan', module: 'kd1', menuKey: 'kd1.beranda', legacy: true },
     },
 
     // Manajemen Akun (Admin Only)
@@ -83,25 +87,25 @@ const router = createRouter({
       path: '/akun',
       name: 'akun-list',
       component: AkunListView,
-      meta: { requiresAuth: true, roles: ['ADMIN'] },
+      meta: { requiresAuth: true, roles: ['ADMIN'], title: 'Daftar Akun', module: 'umum', menuKey: 'umum.akun', legacy: true },
     },
     {
       path: '/akun/create',
       name: 'akun-create',
       component: AkunFormView,
-      meta: { requiresAuth: true, roles: ['ADMIN'] },
+      meta: { requiresAuth: true, roles: ['ADMIN'], title: 'Tambah Akun', module: 'umum', menuKey: 'umum.akun', legacy: true },
     },
     {
       path: '/akun/:id',
       name: 'akun-detail',
       component: AkunDetailView,
-      meta: { requiresAuth: true, roles: ['ADMIN'] },
+      meta: { requiresAuth: true, roles: ['ADMIN'], title: 'Detail Akun', module: 'umum', menuKey: 'umum.akun', legacy: true },
     },
     {
       path: '/akun/:id/update',
       name: 'akun-update',
       component: AkunFormView,
-      meta: { requiresAuth: true, roles: ['ADMIN'] },
+      meta: { requiresAuth: true, roles: ['ADMIN'], title: 'Ubah Akun', module: 'umum', menuKey: 'umum.akun', legacy: true },
     },
 
     // Anggota
@@ -109,25 +113,25 @@ const router = createRouter({
       path: '/anggota',
       name: 'anggota-list',
       component: AnggotaListView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Daftar Anggota', module: 'kd1', menuKey: 'kd1.anggota', legacy: true },
     },
     {
       path: '/anggota/create',
       name: 'anggota-create',
       component: AnggotaCreateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Tambah Anggota', module: 'kd1', menuKey: 'kd1.anggota', legacy: true },
     },
     {
       path: '/anggota/:id',
       name: 'anggota-detail',
       component: AnggotaDetailView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Anggota', module: 'kd1', menuKey: 'kd1.anggota', legacy: true },
     },
     {
       path: '/anggota/:id/update',
       name: 'anggota-update',
       component: AnggotaUpdateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Ubah Anggota', module: 'kd1', menuKey: 'kd1.anggota', legacy: true },
     },
 
     // Simpanan
@@ -135,37 +139,37 @@ const router = createRouter({
       path: '/simpanan',
       name: 'simpanan-list',
       component: SimpananListView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Daftar Simpanan', module: 'kd1', menuKey: 'kd1.simpanan', legacy: true },
     },
     {
       path: '/simpanan/pokok/create',
       name: 'simpanan-pokok-create',
       component: SimpananPokokCreateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Catat Simpanan Pokok', module: 'kd1', menuKey: 'kd1.simpanan', legacy: true },
     },
     {
       path: '/simpanan/create',
       name: 'simpanan-create',
       component: SimpananCreateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Catat Simpanan', module: 'kd1', menuKey: 'kd1.simpanan', legacy: true },
     },
     {
       path: '/simpanan/kepatuhan',
       name: 'simpanan-kepatuhan',
       component: KepatuhanView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Kepatuhan Simpanan Wajib', module: 'kd1', menuKey: 'kd1.kepatuhan', legacy: true },
     },
     {
       path: '/simpanan/:id',
       name: 'simpanan-detail',
       component: SimpananDetailView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Simpanan', module: 'kd1', menuKey: 'kd1.simpanan', legacy: true },
     },
     {
       path: '/simpanan/:id/update',
       name: 'simpanan-update',
       component: SimpananUpdateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Ubah Simpanan', module: 'kd1', menuKey: 'kd1.simpanan', legacy: true },
     },
 
     // Riwayat Status
@@ -173,13 +177,13 @@ const router = createRouter({
       path: '/riwayat-status',
       name: 'riwayat-status-list',
       component: RiwayatStatusListView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Riwayat Status Keanggotaan', module: 'kd1', menuKey: 'kd1.riwayat-status', legacy: true },
     },
     {
       path: '/riwayat-status/:id',
       name: 'riwayat-status-detail',
       component: RiwayatStatusDetailView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Riwayat Status', module: 'kd1', menuKey: 'kd1.riwayat-status', legacy: true },
     },
 
     // Statistik
@@ -187,13 +191,13 @@ const router = createRouter({
       path: '/statistik',
       name: 'statistik',
       component: StatistikView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Statistik Keanggotaan', module: 'kd1', menuKey: 'kd1.statistik', legacy: true },
     },
     {
       path: '/keanggotaan/statistik',
       name: 'keanggotaan-statistik',
       component: StatistikView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Statistik Keanggotaan', module: 'kd1', menuKey: 'kd1.statistik', legacy: true },
     },
 
     // Tutup Buku & SHU (PBI-FE-KD1-20, 21, 22)
@@ -201,31 +205,31 @@ const router = createRouter({
       path: '/tutup-buku',
       name: 'tutup-buku-list',
       component: TutupBukuListView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Periode Tutup Buku', module: 'kd1', menuKey: 'kd1.tutup-buku', legacy: true },
     },
     {
       path: '/tutup-buku/create',
       name: 'tutup-buku-create',
       component: TutupBukuCreateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Buka Periode', module: 'kd1', menuKey: 'kd1.tutup-buku', legacy: true },
     },
     {
       path: '/tutup-buku/:id',
       name: 'tutup-buku-detail',
       component: TutupBukuDetailView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Detail Periode Tutup Buku', module: 'kd1', menuKey: 'kd1.tutup-buku', legacy: true },
     },
     {
       path: '/shu-saya',
       name: 'shu-saya',
       component: SHUSayaView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'SHU Saya', module: 'kd1', menuKey: 'kd1.shu-saya', legacy: true },
     },
     {
       path: '/tutup-buku/anggota/:anggotaId',
       name: 'shu-anggota-detail',
       component: SHUSayaView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'SHU Anggota', module: 'kd1', menuKey: 'kd1.shu-saya', legacy: true },
     },
 
     // Penarikan Simpanan Sukarela (PBI-FE-KD1-23)
@@ -233,31 +237,58 @@ const router = createRouter({
       path: '/penarikan',
       name: 'penarikan-list',
       component: PenarikanListView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Penarikan Simpanan', module: 'kd1', menuKey: 'kd1.penarikan', legacy: true },
     },
     {
       path: '/penarikan/create',
       name: 'penarikan-create',
       component: PenarikanCreateView,
-      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'] },
+      meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Catat Penarikan', module: 'kd1', menuKey: 'kd1.penarikan', legacy: true },
     },
+
+    // Modul lain: satu file per modul di src/router/routes/ (lihat router/modules.ts)
+    ...modulRoutes,
+
+    // Khusus development: masuk sebagai role tertentu tanpa backend KD1 (tidak ada di build produksi)
+    ...(import.meta.env.DEV
+      ? [
+          {
+            path: '/dev-login',
+            name: 'dev-login',
+            component: () => import('@/views/auth/DevLoginView.vue'),
+            meta: { title: 'Masuk Development', bare: true },
+          },
+        ]
+      : []),
 
     // 404 Catch-All
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: NotFoundView,
+      meta: { title: 'Halaman Tidak Ditemukan', bare: true, legacy: true },
     },
   ],
 })
 
 // Navigation Guard (PBI-FE-KD1-02)
+// Judul tab browser mengikuti meta.title
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} | SIKopDes` : 'SIKopDes'
+})
+
 router.beforeEach((to) => {
   const authStore = useAuthStore()
 
   // 1. Guest-only routes (e.g. /login) -> if already logged in, redirect to home/dashboard
   if (to.meta.guestOnly && authStore.isAuthenticated) {
     return authStore.getDefaultRoute()
+  }
+
+  // 2a. /forbidden hanya bermakna untuk user yang login. Tanpa ini, tombol back
+  //     setelah logout bisa membuka kembali /forbidden yang tersisa di history.
+  if (to.name === 'forbidden' && !authStore.isAuthenticated) {
+    return { path: '/login' }
   }
 
   // 2. Requires Auth routes -> if not logged in, redirect to /login

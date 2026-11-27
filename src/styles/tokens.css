@@ -1,0 +1,391 @@
+/* =====================================================================
+   SIKopDes Merah Biru — Design Tokens (Tahap 1, revisi 2)
+   File: src/styles/tokens.css
+   Sumber kebenaran tunggal untuk SEMUA modul (KD1–KD5).
+   Jangan menulis hex, font-size, atau shadow langsung di komponen:
+   selalu pakai variabel --mb-* atau utility Tailwind yang dipetakan ke sini.
+
+   Revisi 7:
+   - Kembali ke Poppins (judul, KPI, overline) + Plus Jakarta Sans (teks kerja, badge).
+   - Teks sekunder netral-500, teks muted netral-400.
+   - Badge Warning: kuning #F2EB5A dengan teks coklat tua (putih tidak terbaca di kuning ini).
+   - Badge Frozen: biru-200 dengan teks navy.
+   - Badge Info: biru #126FD7 dengan teks putih.
+   Revisi 6:
+   - Satu font untuk semua: Inter (judul, KPI, badge, isi). Punya angka tabular.
+   - Badge Warning kuning dengan teks gelap; badge lain tetap solid + teks putih.
+   - Badge Title Case (bukan UPPERCASE), gaya pil tebal seperti tombol aplikasi ojol.
+   Revisi 5:
+   - Badge kembali solid (luar gelap, teks putih) dengan warna lebih segar.
+   - Ikon status: lingkaran solid berisi simbol putih (centang, seru, dll).
+   - Warna modul: biru & oranye tetap, KD2/KD4/KD5/Umum dipilih ulang.
+     Varian soft & fg dihitung otomatis dari warna solid (color-mix).
+   Revisi 4:
+   - Badge versi lembut (diganti lagi di revisi 5).
+   - Progress bar hijau.
+   - Ikon: Phosphor Icons (regular + fill), lebih membulat dari Lucide.
+   Revisi 3:
+   - Font display: Poppins (menggantikan League Spartan).
+   - Warna identitas per modul (KD1–KD5) untuk tile akses cepat & ikon menu.
+   Revisi 2:
+   - JetBrains Mono dihapus. Data teknis memakai .ds-code (Plus Jakarta Sans).
+   - Tanpa gradasi: hero dan semua permukaan memakai warna solid.
+   - Radius lebih lega, tombol berbentuk pil.
+   ===================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+/* Urutan cascade layer (Tailwind v4 juga memakai nama layer yang sama). */
+@layer base, components;
+
+:root {
+  /* ---------------------------------------------------------------
+     1. WARNA DASAR (palet)
+     --------------------------------------------------------------- */
+
+  /* Biru: warna primer (navigasi, tombol utama, link, kartu hero) */
+  --mb-biru-50:  #EEF4FF;
+  --mb-biru-100: #DCE7FE;
+  --mb-biru-200: #B9CEFC;
+  --mb-biru-300: #8AADF7;
+  --mb-biru-400: #5585EE;
+  --mb-biru-500: #2F64DB;
+  --mb-biru-600: #1F4FC0;
+  --mb-biru-700: #1A3F9C;
+  --mb-biru-800: #18347C;
+  --mb-biru-900: #142A61;
+  --mb-biru-950: #0C1A3F;
+
+  /* Merah: aksen. Hanya untuk active nav, highlight modul, error/bahaya. */
+  --mb-merah-50:  #FEF2F2;
+  --mb-merah-100: #FDE3E4;
+  --mb-merah-200: #FBCBCD;
+  --mb-merah-300: #F6A3A7;
+  --mb-merah-400: #EE6B72;
+  --mb-merah-500: #E03A45;
+  --mb-merah-600: #C81E2B;
+  --mb-merah-700: #A3172A;
+  --mb-merah-800: #8A1826;
+  --mb-merah-900: #731A25;
+
+  /* Netral (nilai skala Gray Tailwind) */
+  --mb-netral-0:   #FFFFFF;
+  --mb-netral-25:  #F5F7FB; /* kanvas aplikasi */
+  --mb-netral-50:  #F9FAFB;
+  --mb-netral-100: #F3F4F6;
+  --mb-netral-200: #E5E7EB;
+  --mb-netral-300: #D1D5DB;
+  --mb-netral-400: #9CA3AF;
+  --mb-netral-500: #6B7280;
+  --mb-netral-600: #4B5563;
+  --mb-netral-700: #374151;
+  --mb-netral-800: #1F2937;
+  --mb-netral-900: #111827;
+
+  /* ---------------------------------------------------------------
+     2. WARNA SEMANTIK (pakai ini di komponen, bukan palet mentah)
+     --------------------------------------------------------------- */
+
+  /* Teks */
+  --mb-text-primary:   var(--mb-netral-900); /* #111827  17.7:1 di putih */
+  --mb-text-secondary: var(--mb-netral-500); /* #6B7280   4.8:1 (lolos AA) */
+  --mb-text-muted:     var(--mb-netral-400); /* #9CA3AF   2.5:1 (DI BAWAH AA): hanya placeholder, disabled,
+                                                 dan meta yang tidak penting. Info penting pakai secondary. */
+  --mb-text-inverse:   var(--mb-netral-0);
+  --mb-text-accent:    var(--mb-merah-600);  /* #C81E2B   5.7:1, bukan untuk paragraf */
+  --mb-text-link:      var(--mb-biru-600);   /* #1F4FC0   7.2:1, selalu underline */
+
+  /* Permukaan (semua solid, tanpa gradasi) */
+  --mb-bg-canvas:     var(--mb-netral-25);
+  --mb-bg-surface:    var(--mb-netral-0);
+  --mb-bg-subtle:     var(--mb-netral-50);
+  --mb-bg-hover:      var(--mb-netral-100);
+  --mb-bg-hero:       var(--mb-biru-700);          /* kartu hero beranda (setara kartu oranye wondr) */
+  --mb-bg-hero-soft:  var(--mb-biru-100);          /* pita header muda (setara pita teal wondr) */
+  --mb-bg-hero-shape: rgb(255 255 255 / 0.07);     /* bentuk lingkaran dekoratif, flat */
+  --mb-bg-on-hero:    rgb(255 255 255 / 0.10);     /* kotak statistik di atas hero */
+  --mb-bg-overlay:    rgb(12 26 63 / 0.55);        /* backdrop modal */
+
+  /* Garis */
+  --mb-border:        var(--mb-netral-200);
+  --mb-border-strong: var(--mb-netral-300);
+
+  /* Aksi */
+  --mb-primary:        var(--mb-biru-700);
+  --mb-primary-hover:  var(--mb-biru-800);
+  --mb-primary-active: var(--mb-biru-900);
+  --mb-primary-soft:   var(--mb-biru-50);
+  --mb-danger:         var(--mb-merah-600);
+  --mb-danger-hover:   var(--mb-merah-700);
+  --mb-accent:         var(--mb-merah-600);   /* indikator nav aktif */
+  --mb-focus-ring:     var(--mb-biru-500);
+
+  /* Tone status.
+     solid = badge & ikon status (luar berwarna, isi putih; kontras teks putih >= 4.8:1)
+     on    = warna teks/simbol di atas solid: putih, KECUALI warning dan frozen
+             (latarnya terang, putih tidak terbaca), jadi teksnya gelap.
+     fg/bg = versi lembut untuk latar alert, toast, dan baris yang disorot */
+  --mb-tone-success-solid: #067A2E;             --mb-tone-success-fg: #166534;              --mb-tone-success-bg: #DCFCE7;
+  --mb-tone-info-solid:    #126FD7;             --mb-tone-info-fg:    var(--mb-biru-800);   --mb-tone-info-bg:    var(--mb-biru-50);
+  --mb-tone-warning-solid: #F2EB5A;             --mb-tone-warning-fg: #92400E;              --mb-tone-warning-bg: #FEF3C7;
+  --mb-tone-danger-solid:  #DC2626;             --mb-tone-danger-fg:  var(--mb-merah-700);  --mb-tone-danger-bg:  var(--mb-merah-100);
+  --mb-tone-frozen-solid:  var(--mb-biru-200);             --mb-tone-frozen-fg:  #5B21B6;              --mb-tone-frozen-bg:  #EDE9FE;
+  --mb-tone-neutral-solid: #475569;             --mb-tone-neutral-fg: var(--mb-netral-700); --mb-tone-neutral-bg: var(--mb-netral-100);
+  --mb-tone-on: #FFFFFF;
+  --mb-tone-warning-on: #422006;            /* coklat tua: 11,7:1 di atas #F2EB5A */
+  --mb-tone-frozen-on:  var(--mb-biru-900); /* navy: 8,7:1 di atas biru-200 */
+
+  /* Badge */
+  --mb-badge-h: 26px;
+  --mb-badge-px: 12px;
+  --mb-badge-size: 0.75rem;   /* 12px */
+  --mb-badge-w: 700;
+
+  /* Warna identitas modul. HANYA untuk penanda modul (tile akses cepat, ikon menu,
+     aksen header modul). JANGAN dipakai untuk status, tombol, atau teks paragraf.
+     Cukup ubah -solid; -soft dan -fg mengikuti otomatis. Ikon putih di atas solid >= 3:1. */
+  /* Palet modul FINAL (dari biru brand, hue 222°):
+     - Skema komplementer: KD1 biru, KD4 indigo (sisi biru) + KD3 oranye, KD5 emas (sisi seberang)
+     - Skema triadik: KD2 hijau limau, Umum navy */
+  --mb-mod-kd1-solid:  #2F64DB; /* Keanggotaan & Simpanan  (komplementer) */
+  --mb-mod-kd2-solid:  #65A30D; /* Simpan Pinjam           (triadik)      */
+  --mb-mod-kd3-solid:  #EA580C; /* Gerai & Persediaan      (komplementer) */
+  --mb-mod-kd4-solid:  #4F46E5; /* Gudang & Logistik       (komplementer) */
+  --mb-mod-kd5-solid:  #D97706; /* Tagihan & Piutang       (komplementer) */
+  --mb-mod-umum-solid: #1E3A8A; /* Statistik, akun         (triadik)      */
+  --mb-mod-kd1-soft: color-mix(in srgb, var(--mb-mod-kd1-solid) 12%, white); --mb-mod-kd1-fg: color-mix(in srgb, var(--mb-mod-kd1-solid) 70%, black);
+  --mb-mod-kd2-soft: color-mix(in srgb, var(--mb-mod-kd2-solid) 12%, white); --mb-mod-kd2-fg: color-mix(in srgb, var(--mb-mod-kd2-solid) 70%, black);
+  --mb-mod-kd3-soft: color-mix(in srgb, var(--mb-mod-kd3-solid) 12%, white); --mb-mod-kd3-fg: color-mix(in srgb, var(--mb-mod-kd3-solid) 70%, black);
+  --mb-mod-kd4-soft: color-mix(in srgb, var(--mb-mod-kd4-solid) 12%, white); --mb-mod-kd4-fg: color-mix(in srgb, var(--mb-mod-kd4-solid) 70%, black);
+  --mb-mod-kd5-soft: color-mix(in srgb, var(--mb-mod-kd5-solid) 12%, white); --mb-mod-kd5-fg: color-mix(in srgb, var(--mb-mod-kd5-solid) 70%, black);
+  --mb-mod-umum-soft: color-mix(in srgb, var(--mb-mod-umum-solid) 12%, white); --mb-mod-umum-fg: color-mix(in srgb, var(--mb-mod-umum-solid) 70%, black);
+
+  /* Grafik (urutan seri tetap; merah hanya untuk seri bermakna buruk) */
+  --mb-chart-1: var(--mb-biru-600);
+  --mb-chart-2: #0E9384;
+  --mb-chart-3: #D9A21B;
+  --mb-chart-4: var(--mb-biru-300);
+  --mb-chart-5: var(--mb-netral-400);
+  --mb-chart-negatif: var(--mb-merah-600);
+
+  /* Aksen ilustrasi: koin/uang pada ikon (bukan warna status) */
+  --mb-coin: #F4B400;
+  --mb-coin-side: #B98600;
+
+  /* Progress bar (pelunasan, kepatuhan, target) */
+  --mb-progress-track: #DCFCE7;
+  --mb-progress-fill:  #16A34A;
+
+  /* ---------------------------------------------------------------
+     3. TIPOGRAFI (Poppins + Plus Jakarta Sans)
+     --------------------------------------------------------------- */
+  --mb-font-display: 'Poppins', ui-sans-serif, system-ui, sans-serif;           /* judul, KPI, overline */
+  --mb-font-body:    'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; /* teks kerja, badge, tabel */
+
+  /*              size        line-height  weight  tracking */
+  --mb-kpi-size: 2rem;      --mb-kpi-lh: 1.15;  --mb-kpi-w: 700;  --mb-kpi-ls: -0.02em;
+  --mb-h1-size: 1.5rem;     --mb-h1-lh: 1.25;   --mb-h1-w: 700;   --mb-h1-ls: -0.015em;
+  --mb-h2-size: 1.25rem;    --mb-h2-lh: 1.3;    --mb-h2-w: 600;   --mb-h2-ls: -0.01em;
+  --mb-h3-size: 1rem;       --mb-h3-lh: 1.4;    --mb-h3-w: 600;   --mb-h3-ls: 0;
+  --mb-body-size: 0.875rem; --mb-body-lh: 1.5;  --mb-body-w: 400; --mb-body-ls: 0;
+  --mb-label-size: 0.8125rem; --mb-label-lh: 1.4; --mb-label-w: 600; --mb-label-ls: 0.01em;
+  --mb-caption-size: 0.75rem; --mb-caption-lh: 1.4; --mb-caption-w: 400; --mb-caption-ls: 0;     /* helper text & meta */
+  --mb-overline-size: 0.6875rem; --mb-overline-lh: 1.2; --mb-overline-w: 700; --mb-overline-ls: 0.06em;
+  --mb-code-size: 0.8125rem; --mb-code-lh: 1.4; --mb-code-w: 500; --mb-code-ls: 0;          /* ID, endpoint, trace ID */
+
+  /* ---------------------------------------------------------------
+     4. SPACING (basis 4px) & LAYOUT
+     --------------------------------------------------------------- */
+  --mb-space-0: 0;
+  --mb-space-1: 0.25rem;  /*  4 */
+  --mb-space-2: 0.5rem;   /*  8 */
+  --mb-space-3: 0.75rem;  /* 12 */
+  --mb-space-4: 1rem;     /* 16 */
+  --mb-space-5: 1.25rem;  /* 20 */
+  --mb-space-6: 1.5rem;   /* 24 */
+  --mb-space-8: 2rem;     /* 32 */
+  --mb-space-10: 2.5rem;  /* 40 */
+  --mb-space-12: 3rem;    /* 48 */
+  --mb-space-16: 4rem;    /* 64 */
+
+  --mb-sidebar-w: 264px;
+  --mb-sidebar-w-collapsed: 72px;
+  --mb-topbar-h: 64px;
+  --mb-content-max: 1440px;
+  --mb-page-pad: var(--mb-space-6);      /* desktop: 24px, mobile: 16px */
+  --mb-control-h: 40px;                  /* tinggi input & tombol default */
+  --mb-control-h-sm: 32px;
+  --mb-control-h-lg: 48px;
+
+  /* ---------------------------------------------------------------
+     5. RADIUS (lega ala wondr)
+     --------------------------------------------------------------- */
+  --mb-radius-xs: 6px;      /* checkbox, tag kecil */
+  --mb-radius-sm: 10px;     /* input, select, item menu */
+  --mb-radius-md: 16px;     /* kartu, tabel, panel, tile ikon */
+  --mb-radius-lg: 20px;     /* modal, kartu statistik besar */
+  --mb-radius-xl: 28px;     /* kartu hero beranda */
+  --mb-radius-full: 9999px; /* tombol, badge, chip, segmented, avatar */
+
+  --mb-radius-button: var(--mb-radius-full);
+  --mb-radius-input: var(--mb-radius-sm);
+
+  /* ---------------------------------------------------------------
+     6. SHADOW (tipis; kartu wondr hampir flat)
+     --------------------------------------------------------------- */
+  --mb-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.04);
+  --mb-shadow-sm: 0 2px 6px rgb(16 24 40 / 0.05);
+  --mb-shadow-md: 0 6px 16px -4px rgb(20 42 97 / 0.10);
+  --mb-shadow-lg: 0 16px 32px -8px rgb(20 42 97 / 0.18);
+  --mb-ring: 0 0 0 3px rgb(47 100 219 / 0.35);
+  --mb-ring-danger: 0 0 0 3px rgb(200 30 43 / 0.25);
+
+  /* ---------------------------------------------------------------
+     7. MOTION & Z-INDEX
+     --------------------------------------------------------------- */
+  --mb-ease: cubic-bezier(0.2, 0, 0, 1);
+  --mb-dur-fast: 120ms;
+  --mb-dur: 200ms;
+  --mb-dur-slow: 320ms;
+
+  --mb-z-dropdown: 20;
+  --mb-z-sticky: 30;
+  --mb-z-sidebar: 40;
+  --mb-z-overlay: 50;
+  --mb-z-modal: 60;
+  --mb-z-toast: 70;
+
+  /* ---------------------------------------------------------------
+     8. IKON (Phosphor Icons: @phosphor-icons/vue)
+     weight="regular" : nav tidak aktif, tombol, input, tabel
+     weight="fill"    : nav aktif, tile akses cepat (ikon putih di lingkaran warna modul)
+     --------------------------------------------------------------- */
+  --mb-icon-sm: 16px;   /* dalam tombol kecil, tabel */
+  --mb-icon-md: 20px;   /* default: tombol, nav, input */
+  --mb-icon-lg: 26px;   /* di dalam tile akses cepat */
+  --mb-tile-size: 56px; /* lingkaran tile akses cepat */
+}
+
+/* Breakpoint (CSS variable tidak bisa dipakai di @media, ini untuk referensi):
+   sm 640px · md 768px · lg 1024px (sidebar jadi drawer di bawah ini) · xl 1280px · 2xl 1536px */
+
+/* =====================================================================
+   BASE
+   ===================================================================== */
+@layer base {
+  html {
+    font-size: 100%; /* 16px; jangan diubah, semua rem bergantung pada ini */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--mb-font-body);
+    font-size: var(--mb-body-size);
+    line-height: var(--mb-body-lh);
+    font-weight: var(--mb-body-w);
+    color: var(--mb-text-primary);
+    background: var(--mb-bg-canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Semua angka di tabel otomatis tabular */
+  table, .mb-table { font-variant-numeric: tabular-nums; }
+
+  h1, h2, h3, h4 { margin: 0; color: var(--mb-text-primary); }
+  h1 { font-family: var(--mb-font-display); font-size: var(--mb-h1-size); line-height: var(--mb-h1-lh); font-weight: var(--mb-h1-w); letter-spacing: var(--mb-h1-ls); }
+  h2 { font-family: var(--mb-font-display); font-size: var(--mb-h2-size); line-height: var(--mb-h2-lh); font-weight: var(--mb-h2-w); letter-spacing: var(--mb-h2-ls); }
+  h3 { font-family: var(--mb-font-body);    font-size: var(--mb-h3-size); line-height: var(--mb-h3-lh); font-weight: var(--mb-h3-w); }
+
+  /* Tidak ada font monospace: <code> memakai font body */
+  code, kbd, samp, pre {
+    font-family: var(--mb-font-body);
+    font-size: var(--mb-code-size);
+    font-weight: var(--mb-code-w);
+    letter-spacing: var(--mb-code-ls);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hyperlink: selalu bergaris bawah, tanpa ikon panah */
+  a {
+    color: var(--mb-text-link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  a:hover { color: var(--mb-biru-800); text-decoration-thickness: 2px; }
+
+  /* Fokus keyboard yang terlihat jelas */
+  :focus-visible {
+    outline: 2px solid var(--mb-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--mb-radius-xs);
+  }
+
+  ::placeholder { color: var(--mb-text-muted); opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* =====================================================================
+   KELAS TIPOGRAFI (satu-satunya cara memberi gaya teks)
+   ===================================================================== */
+@layer components {
+  .ds-kpi      { font-family: var(--mb-font-display); font-size: var(--mb-kpi-size); line-height: var(--mb-kpi-lh); font-weight: var(--mb-kpi-w); letter-spacing: var(--mb-kpi-ls); font-variant-numeric: tabular-nums; }
+  .ds-h1       { font-family: var(--mb-font-display); font-size: var(--mb-h1-size); line-height: var(--mb-h1-lh); font-weight: var(--mb-h1-w); letter-spacing: var(--mb-h1-ls); }
+  .ds-h2       { font-family: var(--mb-font-display); font-size: var(--mb-h2-size); line-height: var(--mb-h2-lh); font-weight: var(--mb-h2-w); letter-spacing: var(--mb-h2-ls); }
+  .ds-h3       { font-family: var(--mb-font-body);    font-size: var(--mb-h3-size); line-height: var(--mb-h3-lh); font-weight: var(--mb-h3-w); }
+  .ds-body     { font-family: var(--mb-font-body);    font-size: var(--mb-body-size); line-height: var(--mb-body-lh); font-weight: var(--mb-body-w); }
+  .ds-body-strong { font-family: var(--mb-font-body); font-size: var(--mb-body-size); line-height: var(--mb-body-lh); font-weight: 600; }
+  .ds-label    { font-family: var(--mb-font-body);    font-size: var(--mb-label-size); line-height: var(--mb-label-lh); font-weight: var(--mb-label-w); letter-spacing: var(--mb-label-ls); }
+  .ds-caption  { font-family: var(--mb-font-body);    font-size: var(--mb-caption-size); line-height: var(--mb-caption-lh); font-weight: var(--mb-caption-w); color: var(--mb-text-secondary); }
+  .ds-overline { font-family: var(--mb-font-display); font-size: var(--mb-overline-size); line-height: var(--mb-overline-lh); font-weight: var(--mb-overline-w); letter-spacing: var(--mb-overline-ls); text-transform: uppercase; }
+  .ds-code     { font-family: var(--mb-font-body);    font-size: var(--mb-code-size); line-height: var(--mb-code-lh); font-weight: var(--mb-code-w); letter-spacing: var(--mb-code-ls); font-variant-numeric: tabular-nums; }
+  .ds-num      { font-variant-numeric: tabular-nums; } /* nominal Rupiah, jumlah, persentase */
+
+  .ds-text-secondary { color: var(--mb-text-secondary); }
+  .ds-text-muted     { color: var(--mb-text-muted); }
+  .ds-text-accent    { color: var(--mb-text-accent); }
+
+  /* Badge status: pil solid tebal, Title Case, tanpa titik, tanpa border (komponen lengkap di Tahap 2) */
+  .ds-badge {
+    display: inline-flex; align-items: center;
+    height: var(--mb-badge-h); padding: 0 var(--mb-badge-px);
+    border-radius: var(--mb-radius-full);
+    background: var(--bg); color: var(--on, var(--mb-tone-on));
+    font-family: var(--mb-font-body); font-size: var(--mb-badge-size); line-height: 1;
+    font-weight: var(--mb-badge-w); letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .ds-badge--success { --bg: var(--mb-tone-success-solid); }
+  .ds-badge--info    { --bg: var(--mb-tone-info-solid); }
+  .ds-badge--warning { --bg: var(--mb-tone-warning-solid); --on: var(--mb-tone-warning-on); }
+  .ds-badge--danger  { --bg: var(--mb-tone-danger-solid); }
+  .ds-badge--frozen  { --bg: var(--mb-tone-frozen-solid); --on: var(--mb-tone-frozen-on); }
+  .ds-badge--neutral { --bg: var(--mb-tone-neutral-solid); }
+
+  /* Ikon status: lingkaran solid + simbol (lihat sprite di preview / komponen StatusIcon di Tahap 2).
+     Lingkaran = currentColor, simbol = --glyph (putih; gelap untuk warning). */
+  .ds-status-icon { display: inline-block; width: 20px; height: 20px; flex: none; color: var(--mb-tone-neutral-solid); --glyph: var(--mb-tone-on); }
+  .ds-status-icon--success { color: var(--mb-tone-success-solid); }
+  .ds-status-icon--info    { color: var(--mb-tone-info-solid); }
+  .ds-status-icon--warning { color: var(--mb-tone-warning-solid); --glyph: var(--mb-tone-warning-on); }
+  .ds-status-icon--danger  { color: var(--mb-tone-danger-solid); }
+  .ds-status-icon--frozen  { color: var(--mb-tone-frozen-solid); --glyph: var(--mb-tone-frozen-on); }
+
+  /* Progress bar */
+  .ds-progress { height: 8px; border-radius: var(--mb-radius-full); background: var(--mb-progress-track); overflow: hidden; }
+  .ds-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--mb-progress-fill); }
+
+  /* Penanda modul: set variabel --mod, --mod-soft, --mod-fg untuk tile ikon & header modul */
+  .ds-mod      { --mod: var(--mb-mod-umum-solid); --mod-soft: var(--mb-mod-umum-soft); --mod-fg: var(--mb-mod-umum-fg); }
+  .ds-mod--kd1 { --mod: var(--mb-mod-kd1-solid);  --mod-soft: var(--mb-mod-kd1-soft);  --mod-fg: var(--mb-mod-kd1-fg); }
+  .ds-mod--kd2 { --mod: var(--mb-mod-kd2-solid);  --mod-soft: var(--mb-mod-kd2-soft);  --mod-fg: var(--mb-mod-kd2-fg); }
+  .ds-mod--kd3 { --mod: var(--mb-mod-kd3-solid);  --mod-soft: var(--mb-mod-kd3-soft);  --mod-fg: var(--mb-mod-kd3-fg); }
+  .ds-mod--kd4 { --mod: var(--mb-mod-kd4-solid);  --mod-soft: var(--mb-mod-kd4-soft);  --mod-fg: var(--mb-mod-kd4-fg); }
+  .ds-mod--kd5 { --mod: var(--mb-mod-kd5-solid);  --mod-soft: var(--mb-mod-kd5-soft);  --mod-fg: var(--mb-mod-kd5-fg); }
+}

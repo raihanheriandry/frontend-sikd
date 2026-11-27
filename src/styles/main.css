@@ -1,0 +1,146 @@
+/* =====================================================================
+   SIKopDes Merah Biru — entry CSS untuk Tailwind CSS v4
+   File: src/styles/main.css   (import sekali di src/main.ts)
+   Vite plugin: @tailwindcss/vite
+
+   MASA TRANSISI (Bootstrap KD1 masih dipakai):
+   - Bootstrap dimuat di layer "bootstrap" (lihat index.html), layer paling bawah,
+     jadi gaya Merah Biru selalu menang bila bentrok.
+   - Preflight (reset bawaan Tailwind) SENGAJA tidak dimuat karena akan merusak
+     tombol/form Bootstrap di halaman KD1. Reset dasar sudah ada di tokens.css.
+   - Setelah semua halaman KD1 pindah ke kelas ds-*: hapus Bootstrap dari
+     index.html, hapus legacy-bootstrap.css, dan ganti dua import Tailwind di
+     bawah dengan @import "tailwindcss";
+   ===================================================================== */
+
+@layer bootstrap, theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./tokens.css";
+@import "./components.css";
+@import "./legacy-bootstrap.css";
+
+/* Pengganti bagian penting reset Tailwind: lebar elemen sudah termasuk padding dan border. */
+@layer base {
+  *, ::before, ::after { box-sizing: border-box; }
+}
+
+/* Kunci tema: palet bawaan Tailwind DIMATIKAN supaya 5 developer
+   tidak bisa memakai bg-blue-500 / text-lg sembarangan.
+   Yang tersedia hanya token di bawah ini. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+
+  /* Breakpoint */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* Font */
+  --font-display: var(--mb-font-display);
+  --font-sans: var(--mb-font-body);
+
+  /* Ukuran teks (pakai bersama font-display / font-sans) */
+  --text-kpi: var(--mb-kpi-size);          --text-kpi--line-height: var(--mb-kpi-lh);          --text-kpi--letter-spacing: var(--mb-kpi-ls);          --text-kpi--font-weight: var(--mb-kpi-w);
+  --text-h1: var(--mb-h1-size);            --text-h1--line-height: var(--mb-h1-lh);            --text-h1--letter-spacing: var(--mb-h1-ls);            --text-h1--font-weight: var(--mb-h1-w);
+  --text-h2: var(--mb-h2-size);            --text-h2--line-height: var(--mb-h2-lh);            --text-h2--letter-spacing: var(--mb-h2-ls);            --text-h2--font-weight: var(--mb-h2-w);
+  --text-h3: var(--mb-h3-size);            --text-h3--line-height: var(--mb-h3-lh);            --text-h3--font-weight: var(--mb-h3-w);
+  --text-body: var(--mb-body-size);        --text-body--line-height: var(--mb-body-lh);
+  --text-label: var(--mb-label-size);      --text-label--line-height: var(--mb-label-lh);      --text-label--letter-spacing: var(--mb-label-ls);      --text-label--font-weight: var(--mb-label-w);
+  --text-caption: var(--mb-caption-size);  --text-caption--line-height: var(--mb-caption-lh);
+  --text-overline: var(--mb-overline-size); --text-overline--line-height: var(--mb-overline-lh); --text-overline--letter-spacing: var(--mb-overline-ls); --text-overline--font-weight: var(--mb-overline-w);
+  --text-code: var(--mb-code-size);        --text-code--line-height: var(--mb-code-lh);        --        --text-code--font-weight: var(--mb-code-w);
+
+  /* Warna dasar */
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+
+  --color-biru-50: var(--mb-biru-50);   --color-biru-100: var(--mb-biru-100); --color-biru-200: var(--mb-biru-200);
+  --color-biru-300: var(--mb-biru-300); --color-biru-400: var(--mb-biru-400); --color-biru-500: var(--mb-biru-500);
+  --color-biru-600: var(--mb-biru-600); --color-biru-700: var(--mb-biru-700); --color-biru-800: var(--mb-biru-800);
+  --color-biru-900: var(--mb-biru-900); --color-biru-950: var(--mb-biru-950);
+
+  --color-merah-50: var(--mb-merah-50);   --color-merah-100: var(--mb-merah-100); --color-merah-200: var(--mb-merah-200);
+  --color-merah-300: var(--mb-merah-300); --color-merah-400: var(--mb-merah-400); --color-merah-500: var(--mb-merah-500);
+  --color-merah-600: var(--mb-merah-600); --color-merah-700: var(--mb-merah-700); --color-merah-800: var(--mb-merah-800);
+  --color-merah-900: var(--mb-merah-900);
+
+  --color-netral-0: var(--mb-netral-0);     --color-netral-25: var(--mb-netral-25);   --color-netral-50: var(--mb-netral-50);
+  --color-netral-100: var(--mb-netral-100); --color-netral-200: var(--mb-netral-200); --color-netral-300: var(--mb-netral-300);
+  --color-netral-400: var(--mb-netral-400); --color-netral-500: var(--mb-netral-500); --color-netral-600: var(--mb-netral-600);
+  --color-netral-700: var(--mb-netral-700); --color-netral-800: var(--mb-netral-800); --color-netral-900: var(--mb-netral-900);
+
+  /* Warna semantik: utamakan ini (text-fg, bg-surface, border-line, bg-primary, ...) */
+  --color-fg: var(--mb-text-primary);
+  --color-fg-secondary: var(--mb-text-secondary);
+  --color-fg-muted: var(--mb-text-muted);
+  --color-fg-inverse: var(--mb-text-inverse);
+  --color-fg-accent: var(--mb-text-accent);
+  --color-link: var(--mb-text-link);
+
+  --color-canvas: var(--mb-bg-canvas);
+  --color-surface: var(--mb-bg-surface);
+  --color-subtle: var(--mb-bg-subtle);
+  --color-hover: var(--mb-bg-hover);
+  --color-hero: var(--mb-bg-hero);
+  --color-hero-soft: var(--mb-bg-hero-soft);
+
+  --color-line: var(--mb-border);
+  --color-line-strong: var(--mb-border-strong);
+
+  --color-primary: var(--mb-primary);
+  --color-primary-hover: var(--mb-primary-hover);
+  --color-primary-active: var(--mb-primary-active);
+  --color-primary-soft: var(--mb-primary-soft);
+  --color-danger: var(--mb-danger);
+  --color-danger-hover: var(--mb-danger-hover);
+  --color-accent: var(--mb-accent);
+
+  --color-success-fg: var(--mb-tone-success-fg); --color-success-bg: var(--mb-tone-success-bg);
+  --color-info-fg: var(--mb-tone-info-fg);       --color-info-bg: var(--mb-tone-info-bg);
+  --color-warning-fg: var(--mb-tone-warning-fg); --color-warning-bg: var(--mb-tone-warning-bg);
+  --color-danger-fg: var(--mb-tone-danger-fg);   --color-danger-bg: var(--mb-tone-danger-bg);
+  --color-frozen-fg: var(--mb-tone-frozen-fg);   --color-frozen-bg: var(--mb-tone-frozen-bg);
+  --color-neutral-fg: var(--mb-tone-neutral-fg); --color-neutral-bg: var(--mb-tone-neutral-bg);
+
+  /* Badge solid, progress & warna modul */
+  --color-success-solid: var(--mb-tone-success-solid);
+  --color-info-solid: var(--mb-tone-info-solid);
+  --color-warning-solid: var(--mb-tone-warning-solid);
+  --color-danger-solid: var(--mb-tone-danger-solid);
+  --color-frozen-solid: var(--mb-tone-frozen-solid);
+  --color-neutral-solid: var(--mb-tone-neutral-solid);
+  --color-on-tone: var(--mb-tone-on); --color-warning-on: var(--mb-tone-warning-on); --color-frozen-on: var(--mb-tone-frozen-on);
+  --color-progress-track: var(--mb-progress-track); --color-progress-fill: var(--mb-progress-fill);
+  --color-kd1: var(--mb-mod-kd1-solid); --color-kd1-soft: var(--mb-mod-kd1-soft); --color-kd1-fg: var(--mb-mod-kd1-fg);
+  --color-kd2: var(--mb-mod-kd2-solid); --color-kd2-soft: var(--mb-mod-kd2-soft); --color-kd2-fg: var(--mb-mod-kd2-fg);
+  --color-kd3: var(--mb-mod-kd3-solid); --color-kd3-soft: var(--mb-mod-kd3-soft); --color-kd3-fg: var(--mb-mod-kd3-fg);
+  --color-kd4: var(--mb-mod-kd4-solid); --color-kd4-soft: var(--mb-mod-kd4-soft); --color-kd4-fg: var(--mb-mod-kd4-fg);
+  --color-kd5: var(--mb-mod-kd5-solid); --color-kd5-soft: var(--mb-mod-kd5-soft); --color-kd5-fg: var(--mb-mod-kd5-fg);
+  --color-umum: var(--mb-mod-umum-solid); --color-umum-soft: var(--mb-mod-umum-soft); --color-umum-fg: var(--mb-mod-umum-fg);
+
+  --color-chart-1: var(--mb-chart-1); --color-chart-2: var(--mb-chart-2); --color-chart-3: var(--mb-chart-3);
+  --color-chart-4: var(--mb-chart-4); --color-chart-5: var(--mb-chart-5); --color-chart-negatif: var(--mb-chart-negatif);
+
+  /* Radius & shadow */
+  --radius-xs: var(--mb-radius-xs);
+  --radius-sm: var(--mb-radius-sm);
+  --radius-md: var(--mb-radius-md);
+  --radius-lg: var(--mb-radius-lg);
+  --radius-xl: var(--mb-radius-xl);
+  --radius-full: var(--mb-radius-full);
+  --radius-button: var(--mb-radius-button);
+  --radius-input: var(--mb-radius-input);
+
+  --shadow-xs: var(--mb-shadow-xs);
+  --shadow-sm: var(--mb-shadow-sm);
+  --shadow-md: var(--mb-shadow-md);
+  --shadow-lg: var(--mb-shadow-lg);
+}
