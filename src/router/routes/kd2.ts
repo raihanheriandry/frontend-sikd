@@ -87,6 +87,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Angsuran Jatuh Tempo', module: 'kd2', menuKey: 'kd2.jatuh-tempo', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K' } },
   },
   {
+    path: '/pembayaran',
+    name: 'kd2.pembayaran.list',
+    component: () => import('@/modules/kd2/pages/PembayaranListPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Riwayat Pembayaran', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
     path: '/pembayaran/angsuran/create',
     name: 'kd2.pembayaran.create-angsuran',
     component: () => import('@/modules/kd2/pages/BayarAngsuranPage.vue'),
@@ -97,6 +103,12 @@ const routes: RouteRecordRaw[] = [
     name: 'kd2.pembayaran.create-pelunasan',
     component: () => import('@/modules/kd2/pages/PelunasanPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Pelunasan Pinjaman', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'form', access: { ADMIN: 'K', PENGURUS: 'K' } },
+  },
+  {
+    path: '/pembayaran/:id',
+    name: 'kd2.pembayaran.detail',
+    component: () => import('@/modules/kd2/pages/PembayaranDetailPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pembayaran', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'doc', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   },
 ]
 
