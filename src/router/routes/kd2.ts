@@ -1,6 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 import '@/modules/kd2/kd2.css'
 
+/**
+ * Rute modul Simpan Pinjam (KD2). Path sesuai kolom Rute backlog sheet FE (PBI-FE-KD2-01 sampai 15).
+ * Role per rute sama dengan hak akses endpoint back end KD2.
+ */
 const routes: RouteRecordRaw[] = [
   {
     path: '/simpan-pinjam',
@@ -109,6 +113,12 @@ const routes: RouteRecordRaw[] = [
     name: 'kd2.pembayaran.detail',
     component: () => import('@/modules/kd2/pages/PembayaranDetailPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pembayaran', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'doc', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
+    path: '/simpan-pinjam/statistik',
+    name: 'kd2.statistik.index',
+    component: () => import('@/modules/kd2/pages/StatistikPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS'], title: 'Statistik Simpan Pinjam', module: 'kd2', menuKey: 'kd2.statistik', kind: 'stats', access: { ADMIN: 'L', PENGURUS: 'L' } },
   },
 ]
 

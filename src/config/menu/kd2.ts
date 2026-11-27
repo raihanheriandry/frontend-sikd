@@ -14,6 +14,7 @@ const menu: MenuGroup = {
     { key: 'pinjaman', label: 'Pinjaman', to: 'kd2.pinjaman.list', icon: 'hand-coins', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
     { key: 'jatuh-tempo', label: 'Angsuran Jatuh Tempo', to: 'kd2.jatuh-tempo.list', icon: 'clock', access: { ADMIN: 'K', PENGURUS: 'K' } },
     { key: 'pembayaran', label: 'Pembayaran', to: 'kd2.pembayaran.list', icon: 'money', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+    { key: 'statistik', label: 'Statistik', to: 'kd2.statistik.index', icon: 'chart-bar', access: { ADMIN: 'L', PENGURUS: 'L' } },
   ],
 }
 
