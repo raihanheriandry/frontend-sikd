@@ -1,8 +1,18 @@
-import axios from 'axios'
+import axios, { type AxiosError } from 'axios'
+import { showError, toAppError, TOKEN_KEY, type AppError } from './http'
+
+const USER_KEY = 'sikopdes_user'
+
+/** Normalkan VITE_KD1_URL / VITE_API_BASE_URL agar selalu berakhiran /api (baik ditulis dengan maupun tanpa /api). */
+function normalizeKd1ApiBase(url: string | undefined): string {
+  const raw = (url || 'http://localhost:8081').replace(/\/+$/, '')
+  return raw.endsWith('/api') ? raw : `${raw}/api`
+}
 
 // Create Axios client with base URL pointing to backend KD1 (Port 8081)
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081/api',
+  baseURL: normalizeKd1ApiBase(import.meta.env.VITE_KD1_URL || import.meta.env.VITE_API_BASE_URL),
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -11,7 +21,7 @@ const api = axios.create({
 // Request Interceptor: Otomatis menyematkan token JWT jika tersedia di localStorage
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('sikopdes_token')
+    const token = localStorage.getItem(TOKEN_KEY)
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -20,20 +30,29 @@ api.interceptors.request.use(
   (error) => Promise.reject(error),
 )
 
-// Response Interceptor: Menangani sesi kedaluwarsa (401 Unauthorized)
+// Response Interceptor: Menangani sesi kedaluwarsa (401) & pop-up error global (ErrorDialog)
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Jika request bukan ke /api/auth/login, bersihkan sesi dan redirect
-      if (!error.config.url?.includes('/auth/login')) {
-        localStorage.removeItem('sikopdes_token')
-        localStorage.removeItem('sikopdes_user')
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login?sessionExpired=true'
-        }
+  (error: AxiosError) => {
+    const appError = toAppError(error, 'Keanggotaan & Simpanan')
+    ;(error as AxiosError & { appError?: AppError }).appError = appError
+
+    const isLogin = String(error.config?.url ?? '').includes('/auth/login')
+    if (appError.status === 401 && !isLogin) {
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
+      if (window.location.pathname !== '/login') {
+        const back = encodeURIComponent(window.location.pathname + window.location.search)
+        window.location.replace(`/login?sessionExpired=true&redirect=${back}`)
       }
+      return Promise.reject(error)
     }
+
+    // Pemanggil boleh mematikan pop-up otomatis dengan header { 'x-silent-error': '1' }
+    if (!error.config?.headers?.['x-silent-error']) {
+      showError(appError)
+    }
+
     return Promise.reject(error)
   },
 )
