@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiService } from '@/services/api'
+import { useToast } from '@/composables/useToast'
+import AppIcon from '@/components/ds/AppIcon.vue'
 
 const router = useRouter()
+const toast = useToast()
 
-const form = ref({
+const form = reactive({
   nama: '',
   nik: '',
   email: '',
@@ -13,44 +16,43 @@ const form = ref({
   alamat: '',
 })
 
-const loading = ref(false)
-const error = ref<string | null>(null)
+const saving = ref(false)
 const validationErrors = ref<Record<string, string>>({})
 
 const validate = (): boolean => {
   validationErrors.value = {}
   let valid = true
 
-  if (!form.value.nama.trim()) {
+  if (!form.nama.trim()) {
     validationErrors.value.nama = 'Nama lengkap wajib diisi'
     valid = false
   }
 
-  if (!form.value.nik.trim()) {
+  if (!form.nik.trim()) {
     validationErrors.value.nik = 'NIK wajib diisi'
     valid = false
-  } else if (!/^\d{16}$/.test(form.value.nik.trim())) {
+  } else if (!/^\d{16}$/.test(form.nik.trim())) {
     validationErrors.value.nik = 'NIK harus terdiri dari tepat 16 digit angka'
     valid = false
   }
 
-  if (!form.value.email.trim()) {
+  if (!form.email.trim()) {
     validationErrors.value.email = 'Email wajib diisi'
     valid = false
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.value.email.trim())) {
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
     validationErrors.value.email = 'Format email tidak valid'
     valid = false
   }
 
-  if (!form.value.telepon.trim()) {
+  if (!form.telepon.trim()) {
     validationErrors.value.telepon = 'Nomor telepon wajib diisi'
     valid = false
-  } else if (!/^\d{10,15}$/.test(form.value.telepon.trim())) {
+  } else if (!/^\d{10,15}$/.test(form.telepon.trim())) {
     validationErrors.value.telepon = 'Nomor telepon harus terdiri dari 10 sampai 15 digit angka'
     valid = false
   }
 
-  if (!form.value.alamat.trim()) {
+  if (!form.alamat.trim()) {
     validationErrors.value.alamat = 'Alamat wajib diisi'
     valid = false
   }
@@ -61,151 +63,197 @@ const validate = (): boolean => {
 const handleSubmit = async () => {
   if (!validate()) return
 
-  loading.value = true
-  error.value = null
-
+  saving.value = true
   try {
-    const res = await apiService.createAnggota(form.value)
-    const newAnggota = res.data.data
-    router.push({
-      path: `/anggota/${newAnggota.id}`,
+    const res = await apiService.createAnggota({
+      nama: form.nama.trim(),
+      nik: form.nik.trim(),
+      email: form.email.trim(),
+      telepon: form.telepon.trim(),
+      alamat: form.alamat.trim(),
     })
+    const created = res.data.data
+    toast.success('Calon anggota didaftarkan', `${created.nomorAnggota} · ${created.nama}`)
+    router.push({ name: 'anggota-detail', params: { id: created.id } })
   } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal mendaftarkan anggota baru'
+    // Jangan reset form; ErrorDialog muncul otomatis dari interceptor api.ts
+    if (err?.appError?.fieldErrors) {
+      validationErrors.value = { ...err.appError.fieldErrors }
+    }
   } finally {
-    loading.value = false
+    saving.value = false
   }
 }
 </script>
 
 <template>
-  <div class="anggota-create-view">
-    <div class="row justify-content-center">
-      <div class="col-12 col-md-8 col-lg-7">
-        <!-- Back Link -->
-        <RouterLink to="/anggota" class="btn btn-sm btn-outline-secondary mb-3">
-          &larr; Kembali ke Daftar Anggota
+  <div class="anggota-form-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          :to="{ name: 'anggota-list' }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Daftar Anggota"
+        >
+          <AppIcon name="arrow-left" />
         </RouterLink>
-
-        <!-- Form Card -->
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white py-3 border-bottom">
-            <h4 class="fw-bold mb-0 text-primary">Pendaftaran Calon Anggota Baru</h4>
-            <small class="text-muted"
-              >Isi seluruh data identitas warga calon anggota koperasi</small
-            >
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li><RouterLink :to="{ name: 'anggota-list' }">Anggota</RouterLink></li>
+            <li aria-current="page">Tambah Anggota</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Pendaftaran Calon Anggota</h1>
           </div>
-
-          <div class="card-body p-4">
-            <!-- Error Alert -->
-            <div v-if="error" class="alert alert-danger alert-dismissible fade show" role="alert">
-              {{ error }}
-              <button type="button" class="btn-close" @click="error = null"></button>
-            </div>
-
-            <form @submit.prevent="handleSubmit">
-              <!-- Nama -->
-              <div class="mb-3">
-                <label class="form-label fw-semibold"
-                  >Nama Lengkap <span class="text-danger">*</span></label
-                >
-                <input
-                  type="text"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.nama }"
-                  placeholder="Contoh: Budi Santoso"
-                  v-model="form.nama"
-                />
-                <div class="invalid-feedback">{{ validationErrors.nama }}</div>
-              </div>
-
-              <!-- NIK -->
-              <div class="mb-3">
-                <label class="form-label fw-semibold"
-                  >NIK (16 Digit) <span class="text-danger">*</span></label
-                >
-                <input
-                  type="text"
-                  maxlength="16"
-                  class="form-control font-monospace"
-                  :class="{ 'is-invalid': validationErrors.nik }"
-                  placeholder="Contoh: 3171012345670001"
-                  v-model="form.nik"
-                />
-                <div class="invalid-feedback">{{ validationErrors.nik }}</div>
-                <div class="form-text">
-                  NIK harus tepat 16 digit dan unik di antara anggota yang tidak Ditolak.
-                </div>
-              </div>
-
-              <!-- Email -->
-              <div class="mb-3">
-                <label class="form-label fw-semibold"
-                  >Alamat Email <span class="text-danger">*</span></label
-                >
-                <input
-                  type="email"
-                  class="form-control"
-                  :class="{ 'is-invalid': validationErrors.email }"
-                  placeholder="Contoh: budi.santoso@example.com"
-                  v-model="form.email"
-                />
-                <div class="invalid-feedback">{{ validationErrors.email }}</div>
-                <div class="form-text">Email harus unik di antara anggota yang tidak Ditolak.</div>
-              </div>
-
-              <!-- Telepon -->
-              <div class="mb-3">
-                <label class="form-label fw-semibold"
-                  >Nomor Telepon <span class="text-danger">*</span></label
-                >
-                <input
-                  type="text"
-                  maxlength="15"
-                  class="form-control font-monospace"
-                  :class="{ 'is-invalid': validationErrors.telepon }"
-                  placeholder="Contoh: 081234567890"
-                  v-model="form.telepon"
-                />
-                <div class="invalid-feedback">{{ validationErrors.telepon }}</div>
-                <div class="form-text">Nomor telepon terdiri dari 10 sampai 15 digit angka.</div>
-              </div>
-
-              <!-- Alamat -->
-              <div class="mb-4">
-                <label class="form-label fw-semibold"
-                  >Alamat Lengkap <span class="text-danger">*</span></label
-                >
-                <textarea
-                  class="form-control"
-                  rows="3"
-                  :class="{ 'is-invalid': validationErrors.alamat }"
-                  placeholder="Contoh: Jl. Desa Merah Biru No. 12, RT 01 / RW 02"
-                  v-model="form.alamat"
-                ></textarea>
-                <div class="invalid-feedback">{{ validationErrors.alamat }}</div>
-              </div>
-
-              <!-- Notice Box -->
-              <div class="alert alert-info py-2 small mb-4">
-                Setelah disimpan, status awal anggota adalah <strong>Menunggu Verifikasi</strong>.
-                ID dan Nomor Anggota akan dibangkitkan otomatis oleh sistem.
-              </div>
-
-              <!-- Actions -->
-              <div class="d-flex justify-content-end gap-2">
-                <RouterLink to="/anggota" class="btn btn-secondary" :disabled="loading"
-                  >Batal</RouterLink
-                >
-                <button type="submit" class="btn btn-primary fw-semibold px-4" :disabled="loading">
-                  <span v-if="loading" class="spinner-border spinner-border-sm me-1"></span>
-                  Simpan &amp; Daftarkan
-                </button>
-              </div>
-            </form>
-          </div>
+          <p class="ds-page-header__desc">
+            Isi data identitas calon anggota koperasi. Status awal akan tercatat sebagai Menunggu
+            Verifikasi.
+          </p>
         </div>
       </div>
-    </div>
+    </header>
+
+    <section class="ds-card form-card">
+      <div class="ds-card__head">
+        <h2 class="ds-h3">Identitas Calon Anggota</h2>
+      </div>
+
+      <div class="ds-card__body">
+        <form novalidate @submit.prevent="handleSubmit">
+          <div class="ds-form-grid">
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.nama }">
+              <label for="nama" class="ds-field__label">
+                Nama Lengkap <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="nama"
+                v-model="form.nama"
+                type="text"
+                class="ds-input"
+                placeholder="Contoh: Budi Santoso"
+                :disabled="saving"
+              />
+              <div v-if="validationErrors.nama" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.nama }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.nik }">
+              <label for="nik" class="ds-field__label">
+                NIK (16 Digit) <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="nik"
+                v-model="form.nik"
+                type="text"
+                maxlength="16"
+                inputmode="numeric"
+                class="ds-input"
+                placeholder="Contoh: 3171012345670001"
+                :disabled="saving"
+              />
+              <div class="ds-field__hint">
+                Harus tepat 16 digit angka dan unik di antara anggota aktif/proses.
+              </div>
+              <div v-if="validationErrors.nik" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.nik }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.email }">
+              <label for="email" class="ds-field__label">
+                Alamat Email <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="email"
+                v-model="form.email"
+                type="email"
+                class="ds-input"
+                placeholder="Contoh: budi.santoso@example.com"
+                :disabled="saving"
+              />
+              <div v-if="validationErrors.email" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.email }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': validationErrors.telepon }">
+              <label for="telepon" class="ds-field__label">
+                Nomor Telepon <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="telepon"
+                v-model="form.telepon"
+                type="text"
+                maxlength="15"
+                inputmode="tel"
+                class="ds-input"
+                placeholder="Contoh: 081234567890"
+                :disabled="saving"
+              />
+              <div class="ds-field__hint">Terdiri dari 10 sampai 15 digit angka.</div>
+              <div v-if="validationErrors.telepon" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.telepon }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field is-full" :class="{ 'is-invalid': validationErrors.alamat }">
+              <label for="alamat" class="ds-field__label">
+                Alamat Lengkap <span class="ds-field__req">*</span>
+              </label>
+              <textarea
+                id="alamat"
+                v-model="form.alamat"
+                class="ds-textarea"
+                placeholder="Contoh: Jl. Desa Merah Biru No. 12, RT 01 / RW 02"
+                :disabled="saving"
+              />
+              <div v-if="validationErrors.alamat" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ validationErrors.alamat }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ds-alert ds-alert--info form-notice">
+            <AppIcon name="users-three" />
+            <div>
+              Setelah disimpan, ID dan Nomor Anggota dibangkitkan otomatis dengan status awal
+              <strong>Menunggu Verifikasi</strong>.
+            </div>
+          </div>
+
+          <div class="ds-form-actions">
+            <RouterLink :to="{ name: 'anggota-list' }" class="ds-btn ds-btn--secondary">
+              Batal
+            </RouterLink>
+            <button
+              type="submit"
+              class="ds-btn ds-btn--primary"
+              :disabled="saving"
+              :aria-busy="saving"
+            >
+              <AppIcon name="check" :size="16" />
+              <span>Daftarkan Anggota</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.form-card {
+  max-width: 820px;
+}
+
+.form-notice {
+  margin-top: var(--mb-space-5);
+}
+</style>

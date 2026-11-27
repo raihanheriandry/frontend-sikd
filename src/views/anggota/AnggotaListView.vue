@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiService, type Anggota } from '@/services/api'
-import { formatDate, getStatusBadge } from '@/utils/formatters'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { tanggalPendek } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { canWrite } = useAccess()
 
-const anggotaList = ref<Anggota[]>([])
-const loading = ref(true)
-const error = ref<string | null>(null)
-
-// Filters
-const search = ref<string>((route.query.search as string) || '')
-const status = ref<string>((route.query.status as string) || 'ALL')
+const search = ref((route.query.search as string) ?? '')
+const status = ref((route.query.status as string) ?? 'ALL')
+const page = ref(Math.max(1, Number(route.query.page ?? 1) || 1))
+const perPage = 10
 
 const statusOptions = [
   { value: 'ALL', label: 'Semua Status' },
@@ -26,185 +28,288 @@ const statusOptions = [
   { value: 'KELUAR', label: 'Keluar' },
 ]
 
-const fetchAnggota = async () => {
-  loading.value = true
-  error.value = null
-  try {
-    const res = await apiService.getAllAnggota(search.value, status.value)
-    anggotaList.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat daftar anggota'
-  } finally {
-    loading.value = false
-  }
+const {
+  data: anggotaList,
+  state,
+  run,
+  retry,
+} = useAsync<Anggota[]>(
+  async () => {
+    const res = await apiService.getAllAnggota(
+      search.value.trim() || undefined,
+      status.value === 'ALL' ? undefined : status.value,
+    )
+    return res.data.data ?? []
+  },
+  { immediate: true },
+)
+
+const totalItems = computed(() => anggotaList.value?.length ?? 0)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / perPage)))
+const paginatedList = computed(() => {
+  const list = anggotaList.value ?? []
+  const safePage = Math.min(page.value, totalPages.value)
+  const start = (safePage - 1) * perPage
+  return list.slice(start, start + perPage)
+})
+
+const hasActiveFilter = computed(() => search.value.trim() !== '' || status.value !== 'ALL')
+
+const syncQuery = () => {
+  const query: Record<string, string> = {}
+  if (search.value.trim()) query.search = search.value.trim()
+  if (status.value && status.value !== 'ALL') query.status = status.value
+  if (page.value > 1) query.page = String(page.value)
+  router.replace({ query })
 }
 
-const handleFilterChange = () => {
-  router.replace({
-    path: '/anggota',
-    query: {
-      ...(search.value ? { search: search.value } : {}),
-      ...(status.value && status.value !== 'ALL' ? { status: status.value } : {}),
-    },
-  })
-  fetchAnggota()
+const applyFilter = () => {
+  page.value = 1
+  syncQuery()
+  run()
 }
 
 const resetFilter = () => {
   search.value = ''
   status.value = 'ALL'
-  handleFilterChange()
+  page.value = 1
+  syncQuery()
+  run()
 }
 
+watch(page, () => syncQuery())
+
 watch(
-  () => route.query,
-  (newQuery) => {
-    if (newQuery.status !== undefined) {
-      status.value = (newQuery.status as string) || 'ALL'
-    }
-    if (newQuery.search !== undefined) {
-      search.value = (newQuery.search as string) || ''
+  () => route.query.status,
+  (val) => {
+    const next = (val as string) || 'ALL'
+    if (next !== status.value) {
+      status.value = next
+      page.value = 1
+      run()
     }
   },
 )
-
-onMounted(() => {
-  fetchAnggota()
-})
 </script>
 
 <template>
-  <div class="anggota-list-view">
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-      <div>
-        <h3 class="fw-bold mb-1">
-          <i class="bi bi-people-fill text-primary me-2"></i>Daftar Anggota Koperasi
-        </h3>
-        <p class="text-muted mb-0">
-          Kelola seluruh data warga desa yang terdaftar dalam sistem koperasi
-        </p>
+  <div class="anggota-list-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
+        </div>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li aria-current="page">Anggota</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Daftar Anggota</h1>
+          </div>
+          <p class="ds-page-header__desc">
+            Kelola pendaftaran, verifikasi, dan status keanggotaan warga desa.
+          </p>
+        </div>
       </div>
-      <div>
-        <RouterLink to="/anggota/create" class="btn btn-primary fw-semibold shadow-sm">
-          <i class="bi bi-person-plus-fill me-1"></i> Tambah Anggota Baru
+
+      <div class="ds-page-header__actions">
+        <RouterLink v-if="canWrite" :to="{ name: 'anggota-create' }" class="ds-btn ds-btn--primary">
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Anggota Baru</span>
         </RouterLink>
       </div>
-    </div>
+    </header>
 
-    <!-- Filter Card -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div class="card-body p-3">
-        <div class="row g-2 align-items-center">
-          <!-- Search Bar -->
-          <div class="col-12 col-md-6 col-lg-7">
-            <div class="input-group">
-              <span class="input-group-text bg-white border-end-0">
-                <i class="bi bi-search"></i>
-              </span>
-              <input
-                type="text"
-                class="form-control border-start-0"
-                placeholder="Cari berdasarkan No. Anggota, Nama, NIK, atau Email..."
-                v-model="search"
-                @keyup.enter="handleFilterChange"
-              />
-              <button class="btn btn-outline-secondary" type="button" @click="handleFilterChange">
-                Cari
-              </button>
-            </div>
-          </div>
+    <section class="ds-table-card">
+      <div class="ds-toolbar">
+        <form class="ds-search ds-toolbar__search" @submit.prevent="applyFilter">
+          <AppIcon name="magnifying-glass" :size="16" />
+          <input
+            v-model="search"
+            type="search"
+            class="ds-input"
+            placeholder="Cari no. anggota, nama, NIK, atau email..."
+            aria-label="Cari anggota"
+          />
+        </form>
 
-          <!-- Status Filter Dropdown -->
-          <div class="col-12 col-sm-8 col-md-4 col-lg-3">
-            <select class="form-select" v-model="status" @change="handleFilterChange">
-              <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-          </div>
+        <div class="ds-toolbar__filters">
+          <select
+            v-model="status"
+            class="ds-select"
+            aria-label="Filter status keanggotaan"
+            @change="applyFilter"
+          >
+            <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
 
-          <!-- Reset Button -->
-          <div class="col-12 col-sm-4 col-md-2 col-lg-2 text-end">
-            <button class="btn btn-light border w-100" @click="resetFilter" title="Reset Filter">
-              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
-            </button>
-          </div>
+          <button type="button" class="ds-btn ds-btn--secondary ds-btn--sm" @click="applyFilter">
+            Cari
+          </button>
+        </div>
+
+        <div v-if="hasActiveFilter" class="ds-toolbar__end">
+          <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" @click="resetFilter">
+            Reset Filter
+          </button>
         </div>
       </div>
-    </div>
 
-    <!-- Error Alert -->
-    <div v-if="error" class="alert alert-danger" role="alert">
-      <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}
-    </div>
+      <!-- Loading -->
+      <div v-if="state === 'loading'" class="ds-table-wrap">
+        <table class="ds-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>ID</th>
+              <th>No. Anggota</th>
+              <th>Nama</th>
+              <th>NIK</th>
+              <th>Email</th>
+              <th>Telepon</th>
+              <th>Status</th>
+              <th>Tgl Daftar</th>
+              <th class="is-action">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="n in 5" :key="n">
+              <td v-for="c in 10" :key="c">
+                <span class="ds-skeleton" style="width: 75%" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-    <!-- Table Card -->
-    <div class="card border-0 shadow-sm">
-      <div class="card-body p-0">
-        <!-- Loading -->
-        <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Memuat data...</span>
-          </div>
-          <p class="mt-2 text-muted">Memuat data anggota...</p>
+      <!-- Error -->
+      <div v-else-if="state === 'error'" class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
         </div>
+        <h2 class="ds-h3">Gagal memuat daftar anggota</h2>
+        <p class="ds-body">Data anggota belum dapat diambil saat ini. Silakan coba lagi.</p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+      </div>
 
-        <!-- Empty State -->
-        <div v-else-if="anggotaList.length === 0" class="text-center py-5">
-          <i class="bi bi-people display-4 text-muted mb-3 d-block"></i>
-          <p class="mt-2 text-muted fw-semibold">
-            Tidak ada data anggota yang sesuai dengan kriteria pencarian.
-          </p>
-          <button class="btn btn-sm btn-outline-primary" @click="resetFilter">Reset Filter</button>
+      <!-- Empty -->
+      <div v-else-if="totalItems === 0" class="ds-empty">
+        <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
         </div>
+        <h2 class="ds-h3">
+          {{ hasActiveFilter ? 'Tidak ada anggota yang cocok' : 'Belum ada anggota terdaftar' }}
+        </h2>
+        <p class="ds-body">
+          {{
+            hasActiveFilter
+              ? 'Coba ubah kata kunci pencarian atau pilih status keanggotaan lain.'
+              : 'Daftarkan calon anggota pertama untuk mulai mencatat keanggotaan koperasi.'
+          }}
+        </p>
+        <button
+          v-if="hasActiveFilter"
+          type="button"
+          class="ds-btn ds-btn--secondary"
+          @click="resetFilter"
+        >
+          Reset Filter
+        </button>
+        <RouterLink
+          v-else-if="canWrite"
+          :to="{ name: 'anggota-create' }"
+          class="ds-btn ds-btn--primary"
+        >
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Anggota Baru</span>
+        </RouterLink>
+      </div>
 
-        <!-- Table -->
-        <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+      <!-- Table -->
+      <template v-else>
+        <div class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
               <tr>
-                <th scope="col" class="text-center" style="width: 50px">No</th>
-                <th scope="col">ID Anggota</th>
-                <th scope="col">No. Anggota</th>
-                <th scope="col">Nama Lengkap</th>
-                <th scope="col">NIK</th>
-                <th scope="col">Email</th>
-                <th scope="col">Telepon</th>
-                <th scope="col" class="text-center">Status</th>
-                <th scope="col">Tgl Daftar</th>
-                <th scope="col" class="text-center" style="width: 90px">Aksi</th>
+                <th>No</th>
+                <th>ID</th>
+                <th>No. Anggota</th>
+                <th>Nama</th>
+                <th>NIK</th>
+                <th>Email</th>
+                <th>Telepon</th>
+                <th>Status</th>
+                <th>Tgl Daftar</th>
+                <th class="is-action">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(anggota, index) in anggotaList" :key="anggota.id">
-                <td class="text-center text-muted small">{{ index + 1 }}</td>
-                <td class="fw-semibold text-primary font-monospace">{{ anggota.id }}</td>
-                <td class="fw-semibold font-monospace">{{ anggota.nomorAnggota }}</td>
-                <td class="fw-bold">{{ anggota.nama }}</td>
-                <td class="font-monospace text-muted small">{{ anggota.nik }}</td>
-                <td>{{ anggota.email }}</td>
-                <td>{{ anggota.telepon }}</td>
-                <td class="text-center">
-                  <span class="badge" :class="getStatusBadge(anggota.statusKeanggotaan).bgClass">
-                    {{ getStatusBadge(anggota.statusKeanggotaan).label }}
-                  </span>
+              <tr v-for="(anggota, index) in paginatedList" :key="anggota.id">
+                <td class="is-sub">{{ (page - 1) * perPage + index + 1 }}</td>
+                <td>
+                  <RouterLink
+                    :to="{ name: 'anggota-detail', params: { id: anggota.id } }"
+                    class="ds-code"
+                  >
+                    {{ anggota.id }}
+                  </RouterLink>
                 </td>
-                <td class="small text-muted">{{ formatDate(anggota.tanggalDaftar) }}</td>
-                <td class="text-center">
-                  <RouterLink :to="`/anggota/${anggota.id}`" class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-eye me-1"></i> Detail
+                <td class="ds-code">{{ anggota.nomorAnggota }}</td>
+                <td class="ds-cell-main">{{ anggota.nama }}</td>
+                <td class="ds-code is-sub">{{ anggota.nik }}</td>
+                <td class="is-sub">{{ anggota.email }}</td>
+                <td class="ds-code is-sub">{{ anggota.telepon }}</td>
+                <td><StatusBadge :code="anggota.statusKeanggotaan" /></td>
+                <td class="is-sub">{{ tanggalPendek(anggota.tanggalDaftar) }}</td>
+                <td class="is-action">
+                  <RouterLink :to="{ name: 'anggota-detail', params: { id: anggota.id } }">
+                    Detail
                   </RouterLink>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
-      <div v-if="anggotaList.length > 0" class="card-footer bg-white border-top text-muted small">
-        Menampilkan <strong>{{ anggotaList.length }}</strong> data anggota (terurut ascending
-        berdasarkan ID).
-      </div>
-    </div>
+
+        <div class="ds-pagination">
+          <span>
+            Menampilkan {{ (page - 1) * perPage + 1 }}–{{ Math.min(page * perPage, totalItems) }}
+            dari {{ totalItems }} anggota
+          </span>
+
+          <div v-if="totalPages > 1" class="ds-pagination__pages">
+            <button
+              type="button"
+              class="ds-page-btn"
+              :disabled="page <= 1"
+              @click="page--"
+            >
+              Sebelumnya
+            </button>
+            <button
+              v-for="p in totalPages"
+              :key="p"
+              type="button"
+              class="ds-page-btn"
+              :aria-current="p === page ? 'page' : undefined"
+              @click="page = p"
+            >
+              {{ p }}
+            </button>
+            <button
+              type="button"
+              class="ds-page-btn"
+              :disabled="page >= totalPages"
+              @click="page++"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </template>
+    </section>
   </div>
 </template>

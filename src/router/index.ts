@@ -176,7 +176,6 @@ const router = createRouter({
         menuKey: 'kd1.anggota',
         kind: 'list',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -191,7 +190,6 @@ const router = createRouter({
         menuKey: 'kd1.anggota',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -206,7 +204,6 @@ const router = createRouter({
         menuKey: 'kd1.anggota',
         kind: 'detail',
         access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -221,7 +218,6 @@ const router = createRouter({
         menuKey: 'kd1.anggota',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
 
