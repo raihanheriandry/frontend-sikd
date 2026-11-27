@@ -380,7 +380,6 @@ const router = createRouter({
         menuKey: 'kd1.tutup-buku',
         kind: 'list',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -395,7 +394,6 @@ const router = createRouter({
         menuKey: 'kd1.tutup-buku',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -410,7 +408,6 @@ const router = createRouter({
         menuKey: 'kd1.tutup-buku',
         kind: 'detail',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
     {
@@ -425,7 +422,6 @@ const router = createRouter({
         menuKey: 'kd1.shu-saya',
         kind: 'list',
         access: { ADMIN: 'L', PENGURUS: 'L', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -440,7 +436,6 @@ const router = createRouter({
         menuKey: 'kd1.shu-saya',
         kind: 'list',
         access: { ADMIN: 'L', PENGURUS: 'L', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
 
@@ -457,7 +452,6 @@ const router = createRouter({
         menuKey: 'kd1.penarikan',
         kind: 'list',
         access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' },
-        legacy: true,
       },
     },
     {
@@ -472,7 +466,6 @@ const router = createRouter({
         menuKey: 'kd1.penarikan',
         kind: 'form',
         access: { ADMIN: 'K', PENGURUS: 'K' },
-        legacy: true,
       },
     },
 

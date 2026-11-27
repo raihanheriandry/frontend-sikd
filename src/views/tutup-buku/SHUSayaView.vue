@@ -1,224 +1,216 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRoute, RouterLink } from 'vue-router'
+import { computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { apiService, type RiwayatSHUAnggota } from '@/services/api'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { rupiah } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()
+const { isOwn } = useAccess()
 
-// Anggota ID target: ambil dari route params jika ada (misal diakses pengurus), atau dari authStore untuk ANGGOTA
-const targetAnggotaId = computed(() => {
-  return (route.params.anggotaId as string) || authStore.user?.anggotaId || ''
-})
+const targetAnggotaId = computed(
+  () => (route.params.anggotaId as string) || authStore.user?.anggotaId || '',
+)
 
-const shuList = ref<RiwayatSHUAnggota[]>([])
-const loading = ref(true)
-const errorMessage = ref('')
+const isViewingOtherMember = computed(() => !isOwn.value && Boolean(route.params.anggotaId))
 
-const fetchSHU = async () => {
-  if (!targetAnggotaId.value) {
-    loading.value = false
-    errorMessage.value = 'Data anggota tidak ditemukan.'
-    return
-  }
-
-  loading.value = true
-  errorMessage.value = ''
-  try {
+const {
+  data: shuList,
+  state,
+  run,
+  retry,
+} = useAsync<RiwayatSHUAnggota[]>(
+  async () => {
+    if (!targetAnggotaId.value) return []
     const res = await apiService.getRiwayatSHUAnggota(targetAnggotaId.value)
-    shuList.value = res.data.data || []
-  } catch (err: any) {
-    errorMessage.value = err.response?.data?.message || 'Gagal memuat riwayat SHU.'
-  } finally {
-    loading.value = false
-  }
-}
+    return res.data.data ?? []
+  },
+  { immediate: true },
+)
 
-onMounted(() => {
-  fetchSHU()
-})
+watch(targetAnggotaId, () => run())
 
-const formatRupiah = (val?: number | null) => {
-  if (val === undefined || val === null) return 'Rp 0'
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(val)
-}
-
-const totalSHUAllTime = computed(() => {
-  return shuList.value.reduce((acc, curr) => acc + (curr.totalSHU || 0), 0)
-})
-
-const totalModalAllTime = computed(() => {
-  return shuList.value.reduce((acc, curr) => acc + (curr.shuJasaModal || 0), 0)
-})
-
-const totalUsahaAllTime = computed(() => {
-  return shuList.value.reduce((acc, curr) => acc + (curr.shuJasaUsaha || 0), 0)
-})
-
-const getStatusBadge = (status: string) => {
-  switch (status) {
-    case 'DIBAGIKAN':
-      return 'bg-success text-white'
-    case 'DITETAPKAN':
-      return 'bg-warning text-dark'
-    default:
-      return 'bg-secondary text-white'
-  }
-}
+const totalSHUAllTime = computed(() =>
+  (shuList.value ?? []).reduce((acc, curr) => acc + (curr.totalSHU || 0), 0),
+)
+const totalModalAllTime = computed(() =>
+  (shuList.value ?? []).reduce((acc, curr) => acc + (curr.shuJasaModal || 0), 0),
+)
+const totalUsahaAllTime = computed(() =>
+  (shuList.value ?? []).reduce((acc, curr) => acc + (curr.shuJasaUsaha || 0), 0),
+)
 </script>
 
 <template>
-  <div class="container py-4">
-    <!-- Header -->
-    <div class="mb-4">
-      <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-1">
-          <li class="breadcrumb-item"><RouterLink to="/">Beranda</RouterLink></li>
-          <li class="breadcrumb-item active" aria-current="page">Riwayat SHU</li>
-        </ol>
-      </nav>
-      <div class="d-flex justify-content-between align-items-center">
+  <div class="shu-saya-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          v-if="isViewingOtherMember"
+          :to="{ name: 'anggota-detail', params: { id: targetAnggotaId } }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Detail Anggota"
+        >
+          <AppIcon name="arrow-left" />
+        </RouterLink>
+        <div v-else class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-wallet" /></svg>
+        </div>
+
         <div>
-          <h2 class="fw-bold mb-1">Riwayat Sisa Hasil Usaha (SHU)</h2>
-          <p class="text-muted mb-0">
-            Catatan perolehan SHU atas kontribusi simpanan dan transaksi anggota
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li aria-current="page">{{ isViewingOtherMember ? 'SHU Anggota' : 'SHU Saya' }}</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">
+              {{ isViewingOtherMember ? `Riwayat SHU Anggota ${targetAnggotaId}` : 'SHU Saya' }}
+            </h1>
+          </div>
+          <p class="ds-page-header__desc">
+            Riwayat pembagian Sisa Hasil Usaha per tahun buku beserta rincian jasa modal dan jasa
+            usaha.
           </p>
         </div>
       </div>
-    </div>
+    </header>
 
-    <!-- Error Alert -->
-    <div
-      v-if="errorMessage"
-      class="alert alert-danger rounded-0 shadow-sm d-flex align-items-center mb-4"
-    >
-      <div>{{ errorMessage }}</div>
-      <button class="btn btn-sm btn-outline-danger ms-auto rounded-0" @click="fetchSHU">
-        Coba Lagi
-      </button>
-    </div>
-
-    <!-- Loading -->
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-danger" role="status">
-        <span class="visually-hidden">Memuat...</span>
-      </div>
-      <p class="text-muted mt-2 mb-0">Memuat riwayat SHU...</p>
-    </div>
-
-    <template v-else>
-      <!-- Summary Cards -->
-      <div class="row g-3 mb-4">
-        <div class="col-md-4">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-danger"
-          >
-            <span class="text-muted small text-uppercase fw-semibold">Total SHU Diterima</span>
-            <div class="fs-4 fw-bold font-monospace text-danger mt-1">
-              {{ formatRupiah(totalSHUAllTime) }}
-            </div>
-            <div class="small text-muted mt-1">{{ shuList.length }} periode tutup buku</div>
-          </div>
+    <div class="shu-stack">
+      <!-- Ringkasan 3 Kartu -->
+      <div class="stat-grid-3">
+        <div class="ds-stat ds-mod ds-mod--kd1">
+          <span class="ds-stat__label">Total SHU Diterima</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(totalSHUAllTime) }}</div>
+          <div class="ds-stat__foot">{{ (shuList ?? []).length }} periode tutup buku</div>
         </div>
 
-        <div class="col-md-4">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-primary"
-          >
-            <span class="text-muted small text-uppercase fw-semibold">Akumulasi Jasa Modal</span>
-            <div class="fs-4 fw-bold font-monospace text-primary mt-1">
-              {{ formatRupiah(totalModalAllTime) }}
-            </div>
-            <div class="small text-muted mt-1">Dari partisipasi simpanan</div>
-          </div>
+        <div class="ds-stat">
+          <span class="ds-stat__label">Akumulasi Jasa Modal</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(totalModalAllTime) }}</div>
+          <div class="ds-stat__foot">Dari partisipasi simpanan</div>
         </div>
 
-        <div class="col-md-4">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-success"
-          >
-            <span class="text-muted small text-uppercase fw-semibold">Akumulasi Jasa Usaha</span>
-            <div class="fs-4 fw-bold font-monospace text-success mt-1">
-              {{ formatRupiah(totalUsahaAllTime) }}
-            </div>
-            <div class="small text-muted mt-1">Dari pinjaman & belanja di gerai</div>
-          </div>
+        <div class="ds-stat">
+          <span class="ds-stat__label">Akumulasi Jasa Usaha</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(totalUsahaAllTime) }}</div>
+          <div class="ds-stat__foot">Dari pinjaman &amp; belanja di gerai</div>
         </div>
       </div>
 
-      <!-- Main Table Card -->
-      <div class="card border-0 shadow-sm rounded-0">
-        <div class="card-header bg-white border-bottom py-3">
-          <h5 class="card-title fw-bold mb-0">Daftar SHU per Tahun Buku</h5>
+      <!-- Tabel Riwayat SHU -->
+      <section class="ds-table-card">
+        <div class="ds-card__head">
+          <h2 class="ds-h3">Daftar SHU per Tahun Buku</h2>
         </div>
-        <div class="card-body p-0">
-          <div v-if="shuList.length === 0" class="text-center py-5">
-            <h5 class="mt-3 text-muted">Belum ada riwayat SHU</h5>
-            <p class="text-muted small">
-              Anda belum menerima pembagian SHU dari periode tutup buku yang telah dibagikan.
-            </p>
-          </div>
 
-          <div v-else class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-4">Tahun Buku</th>
-                  <th class="text-end">Basis Simpanan</th>
-                  <th class="text-end">Basis Transaksi</th>
-                  <th class="text-end text-primary">SHU Jasa Modal</th>
-                  <th class="text-end text-success">SHU Jasa Usaha</th>
-                  <th class="text-end fw-bold">Total SHU</th>
-                  <th>Status Pembagian</th>
-                  <th class="pe-4 text-center">Mutasi Simpanan</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in shuList" :key="item.id">
-                  <td class="ps-4 fw-bold text-danger fs-6">
-                    {{ item.tahun }}
-                  </td>
-                  <td class="text-end font-monospace small text-muted">
-                    {{ formatRupiah(item.totalSimpanan) }}
-                  </td>
-                  <td class="text-end font-monospace small text-muted">
-                    {{ formatRupiah(item.totalTransaksi) }}
-                  </td>
-                  <td class="text-end font-monospace text-primary fw-semibold">
-                    {{ formatRupiah(item.shuJasaModal) }}
-                  </td>
-                  <td class="text-end font-monospace text-success fw-semibold">
-                    {{ formatRupiah(item.shuJasaUsaha) }}
-                  </td>
-                  <td class="text-end font-monospace fw-bold fs-6 text-dark">
-                    {{ formatRupiah(item.totalSHU) }}
-                  </td>
-                  <td>
-                    <span class="badge rounded-0" :class="getStatusBadge(item.statusPeriode)">
-                      {{ item.statusPeriode }}
-                    </span>
-                  </td>
-                  <td class="pe-4 text-center">
-                    <RouterLink
-                      v-if="item.simpananId"
-                      :to="`/simpanan/${item.simpananId}`"
-                      class="btn btn-sm btn-outline-success rounded-0 py-0 px-2"
-                    >
-                      Simpanan Sukarela
-                    </RouterLink>
-                    <span v-else class="text-muted small">-</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <!-- Loading -->
+        <div v-if="state === 'loading'" class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>Tahun Buku</th>
+                <th class="is-num">Basis Simpanan</th>
+                <th class="is-num">Basis Transaksi</th>
+                <th class="is-num">Jasa Modal</th>
+                <th class="is-num">Jasa Usaha</th>
+                <th class="is-num">Total SHU</th>
+                <th>Status</th>
+                <th class="is-action">Mutasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="n in 3" :key="n">
+                <td v-for="c in 8" :key="c">
+                  <span class="ds-skeleton" style="width: 75%" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </template>
+
+        <!-- Error -->
+        <div v-else-if="state === 'error'" class="ds-empty ds-empty--error">
+          <div class="ds-empty__icon" aria-hidden="true">
+            <AppIcon name="cloud-slash" :size="34" />
+          </div>
+          <h3 class="ds-h3">Gagal memuat riwayat SHU</h3>
+          <p class="ds-body">Riwayat SHU belum dapat diambil saat ini. Silakan coba lagi.</p>
+          <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+        </div>
+
+        <!-- Empty -->
+        <div v-else-if="!shuList || shuList.length === 0" class="ds-empty">
+          <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+            <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-wallet" /></svg>
+          </div>
+          <h3 class="ds-h3">Belum ada riwayat SHU</h3>
+          <p class="ds-body">
+            Pembagian SHU dari periode tutup buku yang telah dibagikan akan tampil otomatis di sini.
+          </p>
+        </div>
+
+        <!-- Table -->
+        <div v-else class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>Tahun Buku</th>
+                <th class="is-num">Basis Simpanan</th>
+                <th class="is-num">Basis Transaksi</th>
+                <th class="is-num">Jasa Modal</th>
+                <th class="is-num">Jasa Usaha</th>
+                <th class="is-num">Total SHU</th>
+                <th>Status</th>
+                <th class="is-action">Mutasi Simpanan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in shuList" :key="item.id">
+                <td class="ds-cell-main">Tahun {{ item.tahun }}</td>
+                <td class="is-num is-sub">{{ rupiah(item.totalSimpanan) }}</td>
+                <td class="is-num is-sub">{{ rupiah(item.totalTransaksi) }}</td>
+                <td class="is-num">{{ rupiah(item.shuJasaModal) }}</td>
+                <td class="is-num">{{ rupiah(item.shuJasaUsaha) }}</td>
+                <td class="is-num ds-cell-main">{{ rupiah(item.totalSHU) }}</td>
+                <td><StatusBadge :code="item.statusPeriode" /></td>
+                <td class="is-action">
+                  <RouterLink
+                    v-if="item.simpananId"
+                    :to="{ name: 'simpanan-detail', params: { id: item.simpananId } }"
+                  >
+                    Lihat Simpanan
+                  </RouterLink>
+                  <span v-else class="is-sub">-</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.shu-stack {
+  display: grid;
+  gap: var(--mb-space-6);
+}
+
+.stat-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mb-space-4);
+}
+
+@media (max-width: 1023px) {
+  .stat-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
