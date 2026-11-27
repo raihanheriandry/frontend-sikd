@@ -1,28 +1,46 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiService, type Simpanan } from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
-import { formatDate, formatDateTime, formatRupiah, getJenisSimpananBadge } from '@/utils/formatters'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { useToast } from '@/composables/useToast'
+import { periode as formatPeriode, rupiah, tanggal, tanggalWaktu } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const route = useRoute()
-const authStore = useAuthStore()
-const simpananId = route.params.id as string
+const { canWrite } = useAccess()
+const toast = useToast()
 
-const simpanan = ref<Simpanan | null>(null)
-const loading = ref(true)
+const simpananId = computed(() => route.params.id as string)
 const actionLoading = ref(false)
-const error = ref<string | null>(null)
-const successMsg = ref<string | null>(null)
-
-// Modal State for Cancellation (PBI-FE-KD1-14)
 const showBatalModal = ref(false)
 const batalAlasan = ref('')
 const batalError = ref<string | null>(null)
 
-const canManage = computed(() => authStore.canManageSimpanan)
+const JENIS_LABEL: Record<string, string> = {
+  POKOK: 'Simpanan Pokok',
+  WAJIB: 'Simpanan Wajib',
+  SUKARELA: 'Simpanan Sukarela',
+}
 
-// Check if this simpanan was generated from SHU allocation
+const {
+  data: simpanan,
+  state,
+  retry,
+} = useAsync<Simpanan>(
+  async () => {
+    const res = await apiService.getSimpananById(simpananId.value)
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
+
+const isCancelled = computed(
+  () => simpanan.value?.status === 'DIBATALKAN' || simpanan.value?.status === 'BATAL',
+)
+
 const isFromSHU = computed(() => {
   if (!simpanan.value) return false
   const ket = (simpanan.value.keterangan || '').toLowerCase()
@@ -30,26 +48,12 @@ const isFromSHU = computed(() => {
 })
 
 const canModify = computed(() => {
-  if (!simpanan.value) return false
-  if (!canManage.value) return false
-  if (simpanan.value.status === 'DIBATALKAN') return false
+  if (!simpanan.value || !canWrite.value) return false
+  if (isCancelled.value) return false
   if (simpanan.value.jenisSimpanan === 'POKOK') return false
   if (isFromSHU.value) return false
   return true
 })
-
-const fetchDetail = async () => {
-  loading.value = true
-  error.value = null
-  try {
-    const res = await apiService.getSimpananById(simpananId)
-    simpanan.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat detail simpanan'
-  } finally {
-    loading.value = false
-  }
-}
 
 const openBatalModal = () => {
   batalAlasan.value = ''
@@ -57,277 +61,298 @@ const openBatalModal = () => {
   showBatalModal.value = true
 }
 
+const closeBatalModal = () => {
+  if (actionLoading.value) return
+  showBatalModal.value = false
+  batalAlasan.value = ''
+  batalError.value = null
+}
+
 const handleBatalSubmit = async () => {
+  batalError.value = null
   if (!batalAlasan.value.trim()) {
-    batalError.value = 'Alasan pembatalan transaksi simpanan wajib diisi'
+    batalError.value = 'Alasan pembatalan wajib diisi.'
     return
   }
 
   actionLoading.value = true
-  batalError.value = null
-
   try {
-    await apiService.batalSimpanan(simpananId, batalAlasan.value.trim())
-    successMsg.value = 'Transaksi simpanan berhasil dibatalkan.'
+    await apiService.batalSimpanan(simpananId.value, batalAlasan.value.trim())
+    toast.success('Simpanan dibatalkan', `Transaksi ${simpananId.value} telah dibatalkan.`)
     showBatalModal.value = false
-    await fetchDetail()
+    await retry()
   } catch (err: any) {
     batalError.value =
-      err.response?.data?.message || err.message || 'Gagal membatalkan transaksi simpanan'
+      err?.response?.data?.message ||
+      err?.appError?.pesan ||
+      'Transaksi simpanan tidak dapat dibatalkan.'
   } finally {
     actionLoading.value = false
   }
 }
 
-onMounted(() => {
-  fetchDetail()
-})
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && showBatalModal.value && !actionLoading.value) {
+    closeBatalModal()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
-  <div class="simpanan-detail-view">
-    <div class="row justify-content-center">
-      <div class="col-12 col-md-8 col-lg-7">
-        <!-- Back Link -->
-        <RouterLink to="/simpanan" class="btn btn-sm btn-outline-secondary mb-3">
-          &larr; Kembali ke Daftar Simpanan
+  <div class="simpanan-detail-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          :to="{ name: 'simpanan-list' }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Daftar Simpanan"
+        >
+          <AppIcon name="arrow-left" />
         </RouterLink>
-
-        <!-- Success Alert -->
-        <div v-if="successMsg" class="alert alert-success alert-dismissible fade show" role="alert">
-          {{ successMsg }}
-          <button type="button" class="btn-close" @click="successMsg = null"></button>
-        </div>
-
-        <!-- Loading -->
-        <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-danger" role="status">
-            <span class="visually-hidden">Memuat data...</span>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li><RouterLink :to="{ name: 'simpanan-list' }">Simpanan</RouterLink></li>
+            <li aria-current="page">{{ simpanan?.id || simpananId }}</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Detail Transaksi Simpanan</h1>
+            <StatusBadge v-if="simpanan" :code="simpanan.status || 'AKTIF'" />
           </div>
-          <p class="mt-2 text-muted small">Memuat detail transaksi simpanan...</p>
+          <p class="ds-page-header__desc ds-code">{{ simpanan?.id || simpananId }}</p>
         </div>
+      </div>
 
-        <!-- Error -->
-        <div v-else-if="error" class="alert alert-danger" role="alert">
-          {{ error }}
+      <div v-if="canModify && simpanan" class="ds-page-header__actions">
+        <RouterLink
+          :to="{ name: 'simpanan-update', params: { id: simpanan.id } }"
+          class="ds-btn ds-btn--primary"
+        >
+          <AppIcon name="pencil-simple" :size="16" />
+          <span>Ubah Simpanan</span>
+        </RouterLink>
+        <button type="button" class="ds-btn ds-btn--danger" @click="openBatalModal">
+          <span>Batalkan</span>
+        </button>
+      </div>
+    </header>
+
+    <section v-if="state === 'loading'" class="ds-card detail-card">
+      <div class="ds-card__body detail-skeleton">
+        <span v-for="n in 6" :key="n" class="ds-skeleton" style="width: 70%; height: 18px" />
+      </div>
+    </section>
+
+    <section v-else-if="state === 'error'" class="ds-card detail-card">
+      <div class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
         </div>
+        <h2 class="ds-h3">Gagal memuat detail simpanan</h2>
+        <p class="ds-body">Data transaksi tidak dapat dimuat saat ini. Silakan coba lagi.</p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+      </div>
+    </section>
 
-        <!-- Detail Card -->
-        <div v-else-if="simpanan" class="card border-0 shadow-sm">
-          <div
-            class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2"
-          >
+    <div v-else-if="simpanan" class="detail-stack detail-card">
+      <!-- Nominal Summary -->
+      <section class="ds-stat">
+        <span class="ds-overline ds-text-secondary">
+          {{ isCancelled ? 'Nominal Dibatalkan' : 'Nominal Setoran' }}
+        </span>
+        <div class="ds-kpi ds-num" :class="{ 'nominal-cancelled': isCancelled }">
+          {{ rupiah(simpanan.nominal) }}
+        </div>
+        <div class="ds-stat__foot">
+          {{ JENIS_LABEL[simpanan.jenisSimpanan] ?? simpanan.jenisSimpanan }}
+          <template v-if="simpanan.periode"> · Periode {{ formatPeriode(simpanan.periode) }}</template>
+        </div>
+      </section>
+
+      <!-- Info Pembatalan -->
+      <div v-if="isCancelled" class="ds-alert ds-alert--danger" role="status">
+        <AppIcon name="warning" />
+        <div>
+          <div class="ds-alert__title">Transaksi Dibatalkan</div>
+          <div class="ds-body">
+            Alasan: {{ simpanan.alasanPembatalan || simpanan.keterangan || '-' }} · Oleh:
+            {{ simpanan.dibatalkanOleh || 'Pengurus' }}
+            <template v-if="simpanan.dibatalkanPada">
+              · {{ tanggalWaktu(simpanan.dibatalkanPada) }}
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail Data -->
+      <section class="ds-card">
+        <div class="ds-card__head">
+          <h2 class="ds-h3">Rincian Transaksi</h2>
+        </div>
+        <div class="ds-card__body">
+          <dl class="ds-dl">
             <div>
-              <div class="d-flex align-items-center gap-2">
-                <h4 class="fw-bold mb-0 text-dark">Detail Transaksi Simpanan</h4>
-                <span
-                  class="badge"
-                  :class="
-                    simpanan.status === 'DIBATALKAN'
-                      ? 'bg-danger text-white'
-                      : 'bg-success text-white'
-                  "
-                >
-                  {{ simpanan.status || 'AKTIF' }}
-                </span>
-              </div>
-              <span class="text-muted small font-monospace">ID Transaksi: {{ simpanan.id }}</span>
+              <dt>ID Transaksi</dt>
+              <dd class="ds-code">{{ simpanan.id }}</dd>
             </div>
-
-            <!-- Action Buttons for Admin/Pengurus (PBI-FE-KD1-14) -->
-            <div v-if="canModify" class="d-flex flex-wrap gap-2">
-              <RouterLink
-                :to="`/simpanan/${simpanan.id}/update`"
-                class="btn btn-outline-primary btn-sm fw-semibold"
-              >
-                Ubah
-              </RouterLink>
-              <button class="btn btn-danger btn-sm fw-semibold" @click="openBatalModal">
-                Batalkan
-              </button>
-            </div>
-          </div>
-
-          <div class="card-body p-4">
-            <!-- Amount Banner -->
-            <div
-              class="text-center py-4 rounded-3 mb-4"
-              :class="simpanan.status === 'DIBATALKAN' ? 'bg-danger-subtle' : 'bg-light'"
-            >
-              <span class="text-muted small text-uppercase fw-semibold d-block">
-                {{ simpanan.status === 'DIBATALKAN' ? 'Nominal Dibatalkan' : 'Nominal Setoran' }}
-              </span>
-              <h1
-                class="display-6 fw-bold mb-0"
-                :class="
-                  simpanan.status === 'DIBATALKAN'
-                    ? 'text-danger text-decoration-line-through'
-                    : 'text-success'
-                "
-              >
-                {{ formatRupiah(simpanan.nominal) }}
-              </h1>
-            </div>
-
-            <!-- Cancellation Audit Info (PBI-FE-KD1-14) -->
-            <div
-              v-if="simpanan.status === 'DIBATALKAN'"
-              class="alert alert-danger border-0 border-start border-danger border-4 mb-4"
-            >
-              <h6 class="fw-bold mb-2">Informasi Pembatalan Transaksi</h6>
-              <div class="small">
-                <div class="mb-1">
-                  <strong>Alasan Pembatalan:</strong>
-                  <span> {{ simpanan.alasanPembatalan || simpanan.keterangan || '-' }}</span>
-                </div>
-                <div class="mb-1">
-                  <strong>Dibatalkan Oleh:</strong>
-                  <span> {{ simpanan.dibatalkanOleh || 'Pengurus' }}</span>
-                </div>
-                <div v-if="simpanan.dibatalkanPada">
-                  <strong>Waktu Pembatalan:</strong>
-                  <span> {{ formatDateTime(simpanan.dibatalkanPada) }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Details List -->
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Nomor Anggota</span>
+            <div>
+              <dt>Anggota</dt>
+              <dd class="member-dd">
                 <RouterLink
-                  :to="`/anggota/${simpanan.anggotaId}`"
-                  class="fw-bold font-monospace fs-5 text-primary text-decoration-none"
+                  :to="{ name: 'anggota-detail', params: { id: simpanan.anggotaId } }"
+                  class="ds-code"
                 >
                   {{ simpanan.nomorAnggota || simpanan.anggotaId }}
                 </RouterLink>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Nama Lengkap Anggota</span>
-                <span class="fw-bold fs-5 text-dark">{{ simpanan.namaAnggota || '-' }}</span>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Jenis Simpanan</span>
-                <span class="badge" :class="getJenisSimpananBadge(simpanan.jenisSimpanan).bgClass">
-                  {{ getJenisSimpananBadge(simpanan.jenisSimpanan).label }}
-                </span>
-              </div>
-
-              <div class="col-sm-6" v-if="simpanan.jenisSimpanan === 'WAJIB'">
-                <span class="text-muted small d-block">Periode Simpanan Wajib</span>
-                <span class="fw-bold font-monospace text-primary fs-6">{{ simpanan.periode }}</span>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Tanggal Setor</span>
-                <span class="fw-semibold">{{ formatDate(simpanan.tanggalSetor) }}</span>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Waktu Pencatatan Sistem</span>
-                <span class="text-muted small">{{ formatDateTime(simpanan.createdAt) }}</span>
-              </div>
-
-              <div class="col-12" v-if="simpanan.keterangan">
-                <span class="text-muted small d-block">Catatan / Keterangan</span>
-                <span class="small text-secondary">{{ simpanan.keterangan }}</span>
-              </div>
+                <span class="ds-caption">{{ simpanan.namaAnggota || '-' }}</span>
+              </dd>
             </div>
-
-            <hr class="my-4" />
-
-            <!-- Info Note -->
-            <div
-              v-if="isFromSHU"
-              class="alert alert-info small mb-0 d-flex align-items-center gap-2"
-            >
-              <div>
-                <strong>Simpanan Hasil Alokasi SHU:</strong> Simpanan sukarela ini dibuat otomatis
-                melalui proses pembagian Sisa Hasil Usaha tahunan koperasi sehingga tidak dapat
-                diubah atau dibatalkan langsung.
-              </div>
+            <div>
+              <dt>Jenis Simpanan</dt>
+              <dd>{{ JENIS_LABEL[simpanan.jenisSimpanan] ?? simpanan.jenisSimpanan }}</dd>
             </div>
-
-            <div
-              v-else-if="simpanan.jenisSimpanan === 'POKOK'"
-              class="alert alert-secondary small mb-0 d-flex align-items-center gap-2"
-            >
-              <div>
-                <strong>Simpanan Pokok Bersifat Final:</strong> Simpanan pokok mengaktivasi
-                keanggotaan sah dan tidak dapat diubah atau dibatalkan.
-              </div>
+            <div v-if="simpanan.jenisSimpanan === 'WAJIB'">
+              <dt>Periode</dt>
+              <dd>{{ simpanan.periode ? formatPeriode(simpanan.periode) : '-' }}</dd>
             </div>
-          </div>
+            <div>
+              <dt>Tanggal Setor</dt>
+              <dd>{{ tanggal(simpanan.tanggalSetor) }}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd><StatusBadge :code="simpanan.status || 'AKTIF'" /></dd>
+            </div>
+            <div>
+              <dt>Waktu Pencatatan</dt>
+              <dd>{{ tanggalWaktu(simpanan.createdAt) }}</dd>
+            </div>
+            <div v-if="simpanan.keterangan">
+              <dt>Keterangan</dt>
+              <dd>{{ simpanan.keterangan }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Catatan Lock -->
+      <div v-if="isFromSHU" class="ds-alert ds-alert--info" role="status">
+        <AppIcon name="wallet" />
+        <div>
+          <strong>Simpanan Hasil Pembagian SHU:</strong> Transaksi ini dibuat otomatis melalui tutup
+          buku tahunan sehingga tidak dapat diubah atau dibatalkan secara langsung.
+        </div>
+      </div>
+
+      <div v-else-if="simpanan.jenisSimpanan === 'POKOK'" class="ds-alert ds-alert--info" role="status">
+        <AppIcon name="wallet" />
+        <div>
+          <strong>Simpanan Pokok Bersifat Final:</strong> Simpanan pokok mengaktivasi keanggotaan dan
+          tidak dapat diubah atau dibatalkan.
         </div>
       </div>
     </div>
 
-    <!-- Modal Konfirmasi Pembatalan Simpanan (PBI-FE-KD1-14) -->
+    <!-- Modal Batalkan Simpanan -->
     <div
       v-if="showBatalModal"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background-color: rgba(0, 0, 0, 0.5)"
+      class="ds-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="batal-simpanan-title"
+      @click.self="closeBatalModal"
     >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header">
-            <h5 class="modal-title fw-bold text-danger">Batalkan Transaksi Simpanan</h5>
-            <button type="button" class="btn-close" @click="showBatalModal = false"></button>
-          </div>
-          <div class="modal-body">
-            <!-- Modal Error alert -->
-            <div
-              v-if="batalError"
-              class="alert alert-danger border-0 border-start border-danger border-4 small"
-              role="alert"
-            >
-              {{ batalError }}
-            </div>
+      <div class="ds-modal">
+        <div class="ds-modal__head">
+          <h3 id="batal-simpanan-title" class="ds-h3">Batalkan Transaksi Simpanan</h3>
+          <button
+            type="button"
+            class="ds-icon-btn ds-icon-btn--plain"
+            aria-label="Tutup dialog"
+            :disabled="actionLoading"
+            @click="closeBatalModal"
+          >
+            <AppIcon name="x" :size="16" />
+          </button>
+        </div>
 
-            <p class="small text-muted mb-3">
-              Pembatalan transaksi simpanan <strong>{{ simpanan?.id }}</strong> sebesar
-              <strong class="text-dark">{{ formatRupiah(simpanan?.nominal || 0) }}</strong> akan
-              membalikkan saldo buku kas koperasi. Alasan pembatalan wajib diisi sebagai rekam jejak
-              audit.
-            </p>
+        <div class="ds-modal__body">
+          <div v-if="batalError" class="ds-alert ds-alert--danger" role="alert">
+            <AppIcon name="warning" />
+            <div>{{ batalError }}</div>
+          </div>
 
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-dark">
-                Alasan Pembatalan <span class="text-danger">*</span>
-              </label>
-              <textarea
-                class="form-control"
-                rows="3"
-                placeholder="Contoh: Kesalahan nominal setor, transaksi ganda..."
-                v-model="batalAlasan"
-                :disabled="actionLoading"
-              ></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              @click="showBatalModal = false"
+          <p class="ds-body">
+            Pembatalan transaksi <strong class="ds-code">{{ simpanan?.id }}</strong> sebesar
+            <strong>{{ rupiah(simpanan?.nominal) }}</strong> akan mengurangi saldo simpanan anggota.
+            Alasan pembatalan wajib diisi.
+          </p>
+
+          <div class="ds-field" :class="{ 'is-invalid': batalError && !batalAlasan.trim() }">
+            <label for="batalAlasan" class="ds-field__label">
+              Alasan Pembatalan <span class="ds-field__req">*</span>
+            </label>
+            <textarea
+              id="batalAlasan"
+              v-model="batalAlasan"
+              class="ds-textarea"
+              placeholder="Contoh: Kesalahan input nominal atau pencatatan ganda..."
               :disabled="actionLoading"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              class="btn btn-danger fw-semibold"
-              @click="handleBatalSubmit"
-              :disabled="actionLoading"
-            >
-              <span v-if="actionLoading" class="spinner-border spinner-border-sm me-1"></span>
-              Konfirmasi Batalkan
-            </button>
+            />
           </div>
+        </div>
+
+        <div class="ds-modal__foot">
+          <button
+            type="button"
+            class="ds-btn ds-btn--secondary"
+            :disabled="actionLoading"
+            @click="closeBatalModal"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            class="ds-btn ds-btn--danger"
+            :disabled="actionLoading"
+            :aria-busy="actionLoading"
+            @click="handleBatalSubmit"
+          >
+            Batalkan Transaksi
+          </button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.detail-card {
+  max-width: 780px;
+}
+
+.detail-stack {
+  display: grid;
+  gap: var(--mb-space-5);
+}
+
+.detail-skeleton {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.nominal-cancelled {
+  text-decoration: line-through;
+  color: var(--mb-text-muted);
+}
+
+.member-dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+</style>

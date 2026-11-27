@@ -1,178 +1,213 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiService, type RiwayatStatusAnggota } from '@/services/api'
-import { formatDateTime, getStatusBadge } from '@/utils/formatters'
+import { useAsync } from '@/composables/useAsync'
+import { angkaId, periode, tanggalWaktu } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
 const route = useRoute()
-const riwayatId = route.params.id as string
+const riwayatId = computed(() => route.params.id as string)
 
-const riwayat = ref<RiwayatStatusAnggota | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
-
-const fetchDetail = async () => {
-  loading.value = true
-  error.value = null
-  try {
-    const res = await apiService.getRiwayatById(riwayatId)
-    riwayat.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat detail riwayat status'
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  fetchDetail()
-})
+const {
+  data: riwayat,
+  state,
+  retry,
+} = useAsync<RiwayatStatusAnggota>(
+  async () => {
+    const res = await apiService.getRiwayatById(riwayatId.value)
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
 </script>
 
 <template>
-  <div class="riwayat-status-detail-view">
-    <div class="row justify-content-center">
-      <div class="col-12 col-md-8 col-lg-7">
-        <!-- Back Link -->
-        <RouterLink to="/riwayat-status" class="btn btn-sm btn-outline-secondary mb-3">
-          &larr; Kembali ke Daftar Riwayat
+  <div class="riwayat-detail-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          :to="{ name: 'riwayat-status-list' }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Daftar Riwayat Status"
+        >
+          <AppIcon name="arrow-left" />
         </RouterLink>
-
-        <!-- Loading -->
-        <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Memuat data...</span>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li>
+              <RouterLink :to="{ name: 'riwayat-status-list' }">Riwayat Status</RouterLink>
+            </li>
+            <li aria-current="page">{{ riwayat?.id || riwayatId }}</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Detail Riwayat Status</h1>
+            <StatusBadge v-if="riwayat" :code="riwayat.statusBaru" />
           </div>
-          <p class="mt-2 text-muted">Memuat detail riwayat status...</p>
+          <p class="ds-page-header__desc ds-code">{{ riwayat?.id || riwayatId }}</p>
         </div>
+      </div>
+    </header>
 
-        <!-- Error -->
-        <div v-else-if="error" class="alert alert-danger" role="alert">
-          {{ error }}
+    <section v-if="state === 'loading'" class="ds-card detail-card">
+      <div class="ds-card__body detail-skeleton">
+        <span v-for="n in 6" :key="n" class="ds-skeleton" style="width: 70%; height: 18px" />
+      </div>
+    </section>
+
+    <section v-else-if="state === 'error'" class="ds-card detail-card">
+      <div class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
         </div>
+        <h2 class="ds-h3">Gagal memuat detail riwayat</h2>
+        <p class="ds-body">Data riwayat status belum dapat dimuat saat ini. Silakan coba lagi.</p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+      </div>
+    </section>
 
-        <!-- Detail Card -->
-        <div v-else-if="riwayat" class="card border-0 shadow-sm mb-4">
-          <div
-            class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center"
-          >
+    <div v-else-if="riwayat" class="detail-stack detail-card">
+      <!-- Ringkasan Transisi -->
+      <section class="ds-summary transition-box">
+        <div class="transition-col">
+          <span class="ds-caption">Status Sebelumnya</span>
+          <StatusBadge v-if="riwayat.statusSebelumnya" :code="riwayat.statusSebelumnya" />
+          <span v-else class="ds-body-strong ds-text-secondary">Pendaftaran Awal</span>
+        </div>
+        <span class="ds-caption">menjadi</span>
+        <div class="transition-col">
+          <span class="ds-caption">Status Baru</span>
+          <StatusBadge :code="riwayat.statusBaru" />
+        </div>
+      </section>
+
+      <!-- Detail Perubahan -->
+      <section class="ds-card">
+        <div class="ds-card__head">
+          <h2 class="ds-h3">Informasi Perubahan Status</h2>
+        </div>
+        <div class="ds-card__body">
+          <dl class="ds-dl">
             <div>
-              <h4 class="fw-bold mb-0 text-dark">Detail Perubahan Status</h4>
-              <span class="text-muted small font-monospace">ID: {{ riwayat.id }}</span>
+              <dt>ID Riwayat</dt>
+              <dd class="ds-code">{{ riwayat.id }}</dd>
             </div>
-            <span class="badge" :class="riwayat.diubahOleh === 'SISTEM' ? 'bg-dark' : 'bg-primary'">
-              {{ riwayat.diubahOleh }}
-            </span>
-          </div>
-
-          <div class="card-body p-4">
-            <!-- Status Transition Banner -->
-            <div
-              class="p-3 bg-light rounded-3 mb-4 d-flex justify-content-center align-items-center gap-3"
-            >
-              <div>
-                <span class="text-muted small d-block text-center">Status Sebelumnya</span>
-                <span
-                  v-if="riwayat.statusSebelumnya"
-                  class="badge p-2 fs-6"
-                  :class="getStatusBadge(riwayat.statusSebelumnya).bgClass"
-                >
-                  {{ getStatusBadge(riwayat.statusSebelumnya).label }}
-                </span>
-                <span v-else class="text-muted fw-bold d-block text-center"
-                  >Status Awal (Null)</span
-                >
-              </div>
-
-              <div>
-                <span class="text-muted small d-block text-center">Status Baru</span>
-                <span class="badge p-2 fs-6" :class="getStatusBadge(riwayat.statusBaru).bgClass">
-                  {{ getStatusBadge(riwayat.statusBaru).label }}
-                </span>
-              </div>
-            </div>
-
-            <!-- Details Grid -->
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Nomor Anggota</span>
+            <div>
+              <dt>Anggota</dt>
+              <dd class="member-dd">
                 <RouterLink
-                  :to="`/anggota/${riwayat.anggotaId}`"
-                  class="fw-bold font-monospace fs-5 text-primary text-decoration-none"
+                  :to="{ name: 'anggota-detail', params: { id: riwayat.anggotaId } }"
+                  class="ds-code"
                 >
                   {{ riwayat.nomorAnggota || riwayat.anggotaId }}
                 </RouterLink>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Nama Lengkap Anggota</span>
-                <span class="fw-bold fs-5 text-dark">{{ riwayat.namaAnggota || '-' }}</span>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Waktu Perubahan</span>
-                <span class="fw-semibold">{{ formatDateTime(riwayat.tanggalPerubahan) }}</span>
-              </div>
-
-              <div class="col-sm-6">
-                <span class="text-muted small d-block">Pihak Pengubah</span>
-                <span class="fw-semibold">{{ riwayat.diubahOleh }}</span>
-              </div>
-
-              <div class="col-12">
-                <span class="text-muted small d-block">Alasan / Catatan Perubahan</span>
-                <div class="p-3 bg-light rounded border mt-1">
-                  {{ riwayat.alasan || 'Tidak ada alasan yang dicatat.' }}
-                </div>
-              </div>
+                <span class="ds-caption">{{ riwayat.namaAnggota || '-' }}</span>
+              </dd>
             </div>
-
-            <!-- If Diubah Oleh SISTEM, show Pemeriksaan details -->
-            <div
-              v-if="riwayat.diubahOleh === 'SISTEM' && riwayat.pemeriksaan"
-              class="mt-4 pt-3 border-top"
-            >
-              <h6 class="fw-bold text-dark mb-3">Informasi Eksekusi Job Pemeriksaan Kepatuhan</h6>
-              <div class="row g-3 p-3 rounded bg-light border">
-                <div class="col-sm-6">
-                  <span class="text-muted small d-block">ID Pemeriksaan</span>
-                  <strong class="font-monospace text-primary">{{ riwayat.pemeriksaan.id }}</strong>
-                </div>
-                <div class="col-sm-6">
-                  <span class="text-muted small d-block">Waktu Eksekusi Job</span>
-                  <span>{{ formatDateTime(riwayat.pemeriksaan.waktuEksekusi) }}</span>
-                </div>
-                <div class="col-sm-6">
-                  <span class="text-muted small d-block">Rentang Periode Diperiksa</span>
-                  <span class="font-monospace fw-semibold">
-                    {{ riwayat.pemeriksaan.periodeAwal }} s.d.
-                    {{ riwayat.pemeriksaan.periodeAkhir }}
-                  </span>
-                </div>
-                <div class="col-sm-6">
-                  <span class="text-muted small d-block">Hasil Job</span>
-                  <span>
-                    Diperiksa: <strong>{{ riwayat.pemeriksaan.jumlahDiperiksa }}</strong> |
-                    Dinonaktifkan:
-                    <strong class="text-danger">{{
-                      riwayat.pemeriksaan.jumlahDinonaktifkan
-                    }}</strong>
-                  </span>
-                </div>
-              </div>
+            <div>
+              <dt>Waktu Perubahan</dt>
+              <dd>{{ tanggalWaktu(riwayat.tanggalPerubahan) }}</dd>
             </div>
-
-            <hr class="my-4" />
-
-            <div class="alert alert-secondary small mb-0 d-flex align-items-center gap-2">
-              <div>
-                <strong>Audit Trail Bersifat Append-Only:</strong> Data riwayat status ini tidak
-                dapat diubah atau dihapus untuk menjamin akuntabilitas perubahan data sistem.
-              </div>
+            <div>
+              <dt>Diubah Oleh</dt>
+              <dd>{{ riwayat.diubahOleh === 'SISTEM' ? 'Sistem (Otomatis)' : 'Pengurus' }}</dd>
             </div>
-          </div>
+            <div>
+              <dt>Alasan / Catatan</dt>
+              <dd class="alasan-dd">{{ riwayat.alasan || 'Tidak ada catatan.' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Relasi Pemeriksaan Kepatuhan (Aturan Revisi PBI-BE-KD1-25 & PBI-FE-KD1-17) -->
+      <section v-if="riwayat.diubahOleh === 'SISTEM' && riwayat.pemeriksaan" class="ds-card">
+        <div class="ds-card__head">
+          <h2 class="ds-h3">Data Pemeriksaan Kepatuhan Otomatis</h2>
+        </div>
+        <div class="ds-card__body">
+          <dl class="ds-dl">
+            <div>
+              <dt>ID Pemeriksaan</dt>
+              <dd class="ds-code">{{ riwayat.pemeriksaan.id }}</dd>
+            </div>
+            <div>
+              <dt>Waktu Eksekusi</dt>
+              <dd>{{ tanggalWaktu(riwayat.pemeriksaan.waktuEksekusi) }}</dd>
+            </div>
+            <div>
+              <dt>Periode Diperiksa</dt>
+              <dd>
+                {{ periode(riwayat.pemeriksaan.periodeAwal) }} –
+                {{ periode(riwayat.pemeriksaan.periodeAkhir) }}
+                <span class="ds-caption ds-code">
+                  ({{ riwayat.pemeriksaan.periodeAwal }} s.d. {{ riwayat.pemeriksaan.periodeAkhir }})
+                </span>
+              </dd>
+            </div>
+            <div v-if="riwayat.pemeriksaan.jumlahDiperiksa !== undefined">
+              <dt>Jumlah Anggota Diperiksa</dt>
+              <dd class="ds-num">{{ angkaId(riwayat.pemeriksaan.jumlahDiperiksa) }} anggota</dd>
+            </div>
+            <div v-if="riwayat.pemeriksaan.jumlahDinonaktifkan !== undefined">
+              <dt>Jumlah Dinonaktifkan</dt>
+              <dd class="ds-num">{{ angkaId(riwayat.pemeriksaan.jumlahDinonaktifkan) }} anggota</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <div class="ds-alert ds-alert--info" role="status">
+        <AppIcon name="clock" />
+        <div>
+          <strong>Audit Trail Permanen:</strong> Catatan riwayat status tidak dapat diubah atau
+          dihapus demi menjaga akuntabilitas data keanggotaan.
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.detail-card {
+  max-width: 780px;
+}
+
+.detail-stack {
+  display: grid;
+  gap: var(--mb-space-5);
+}
+
+.detail-skeleton {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.transition-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mb-space-5);
+}
+
+.transition-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.member-dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.alasan-dd {
+  max-width: 40ch;
+}
+</style>

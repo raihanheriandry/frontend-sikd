@@ -1,654 +1,469 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { apiService, type DetailPeriodeResponse } from '@/services/api'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { useToast } from '@/composables/useToast'
+import { angkaId, rupiah, tanggalWaktu } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
+
+type ConfirmAction = 'HITUNG' | 'TETAPKAN' | 'BAGIKAN' | 'HAPUS'
 
 const route = useRoute()
 const router = useRouter()
+const { canWrite } = useAccess()
+const toast = useToast()
 
-const periodeId = route.params.id as string
-
-const periode = ref<DetailPeriodeResponse | null>(null)
-const loading = ref(true)
-const actionLoading = ref(false)
-const errorMessage = ref('')
-const successMessage = ref('')
-
-// Search & Filter
+const periodeId = computed(() => route.params.id as string)
 const searchQuery = ref('')
 const sortBy = ref('totalSHU')
 const sortDir = ref('desc')
 
-// Modals
-const showDeleteModal = ref(false)
-const showTetapkanModal = ref(false)
-const showBagikanModal = ref(false)
+const actionLoading = ref(false)
+const confirmAction = ref<ConfirmAction | null>(null)
 
-const fetchDetail = async () => {
-  loading.value = true
-  errorMessage.value = ''
-  try {
-    const res = await apiService.getPeriodeTutupBukuById(periodeId, {
-      search: searchQuery.value || undefined,
+const {
+  data: periode,
+  state,
+  run,
+  retry,
+} = useAsync<DetailPeriodeResponse>(
+  async () => {
+    const res = await apiService.getPeriodeTutupBukuById(periodeId.value, {
+      search: searchQuery.value.trim() || undefined,
       sortBy: sortBy.value,
       sortDir: sortDir.value,
     })
-    periode.value = res.data.data
-  } catch (err: any) {
-    errorMessage.value = err.response?.data?.message || 'Gagal memuat detail periode tutup buku.'
-  } finally {
-    loading.value = false
-  }
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
+
+const alokasiList = computed(() => periode.value?.alokasi ?? [])
+
+const openConfirm = (action: ConfirmAction) => {
+  confirmAction.value = action
 }
 
-onMounted(() => {
-  fetchDetail()
-})
-
-const handleSearch = () => {
-  fetchDetail()
+const closeConfirm = () => {
+  if (actionLoading.value) return
+  confirmAction.value = null
 }
 
-// Action: Hitung SHU
-const handleHitungSHU = async () => {
-  actionLoading.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
-  try {
-    const res = await apiService.hitungSHU(periodeId)
-    periode.value = res.data.data
-    successMessage.value =
-      'Perhitungan SHU berhasil dilakukan untuk seluruh anggota yang memenuhi syarat!'
-  } catch (err: any) {
-    if (err.response?.status === 503) {
-      errorMessage.value =
-        'Gagal menghubungi service eksternal (Pinjaman KD2 / Transaksi Belanja KD5). Silakan pastikan service eksternal berjalan lalu coba lagi.'
-    } else {
-      errorMessage.value = err.response?.data?.message || 'Gagal melakukan perhitungan SHU.'
-    }
-  } finally {
-    actionLoading.value = false
-  }
-}
-
-// Action: Tetapkan SHU
-const handleTetapkanSHU = async () => {
-  actionLoading.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
-  try {
-    await apiService.tetapkanSHU(periodeId)
-    showTetapkanModal.value = false
-    successMessage.value = 'Hasil perhitungan SHU berhasil ditetapkan secara resmi!'
-    await fetchDetail()
-  } catch (err: any) {
-    errorMessage.value = err.response?.data?.message || 'Gagal menetapkan SHU.'
-  } finally {
-    actionLoading.value = false
-  }
-}
-
-// Action: Bagikan SHU
-const handleBagikanSHU = async () => {
-  actionLoading.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
-  try {
-    await apiService.bagikanSHU(periodeId)
-    showBagikanModal.value = false
-    successMessage.value =
-      'SHU berhasil dibagikan! Saldo simpanan sukarela anggota otomatis bertambah.'
-    await fetchDetail()
-  } catch (err: any) {
-    errorMessage.value = err.response?.data?.message || 'Gagal membagikan SHU ke anggota.'
-  } finally {
-    actionLoading.value = false
-  }
-}
-
-// Action: Hapus Periode
-const handleDeletePeriode = async () => {
-  actionLoading.value = true
-  errorMessage.value = ''
-  try {
-    await apiService.deletePeriodeTutupBuku(periodeId)
-    showDeleteModal.value = false
-    router.push('/tutup-buku')
-  } catch (err: any) {
-    errorMessage.value = err.response?.data?.message || 'Gagal menghapus periode tutup buku.'
-    showDeleteModal.value = false
-  } finally {
-    actionLoading.value = false
-  }
-}
-
-const formatRupiah = (val?: number | null) => {
-  if (val === undefined || val === null) return 'Rp 0'
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(val)
-}
-
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return '-'
-  return new Date(dateStr).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-const getStatusBadge = (status?: string) => {
-  switch (status) {
-    case 'DRAF':
-      return 'bg-secondary text-white'
-    case 'DIHITUNG':
-      return 'bg-info text-dark'
-    case 'DITETAPKAN':
-      return 'bg-warning text-dark'
-    case 'DIBAGIKAN':
-      return 'bg-success text-white'
+const confirmMeta = computed(() => {
+  const tahun = periode.value?.tahun ?? ''
+  switch (confirmAction.value) {
+    case 'HITUNG':
+      return {
+        title: periode.value?.status === 'DIHITUNG' ? 'Hitung Ulang SHU' : 'Hitung SHU Periode',
+        body: `Sistem akan mengambil data simpanan serta kontribusi transaksi dari Simpan Pinjam (KD2), Gerai (KD3), dan Tagihan (KD5) untuk menghitung alokasi SHU tahun ${tahun}.`,
+        button: periode.value?.status === 'DIHITUNG' ? 'Ya, Hitung Ulang' : 'Ya, Hitung SHU',
+        danger: false,
+      }
+    case 'TETAPKAN':
+      return {
+        title: 'Tetapkan Hasil Perhitungan SHU',
+        body: `Tetapkan hasil perhitungan SHU tahun ${tahun} untuk ${angkaId(periode.value?.jumlahPenerima ?? 0)} anggota penerima dengan total ${rupiah(periode.value?.totalSHU)}. Setelah ditetapkan, hasil perhitungan terkunci.`,
+        button: 'Ya, Tetapkan SHU',
+        danger: false,
+      }
+    case 'BAGIKAN':
+      return {
+        title: 'Bagikan SHU ke Simpanan Sukarela',
+        body: `Distribusikan total ${rupiah(periode.value?.totalSHUDibagikan ?? periode.value?.totalSHU)} ke simpanan sukarela ${angkaId(periode.value?.jumlahPenerima ?? 0)} anggota penerima. Tindakan ini permanen dan tidak dapat dibatalkan.`,
+        button: 'Ya, Bagikan SHU',
+        danger: false,
+      }
+    case 'HAPUS':
+      return {
+        title: 'Hapus Periode Tutup Buku',
+        body: `Hapus periode tutup buku tahun ${tahun} beserta seluruh draf atau hasil perhitungan alokasi SHU di dalamnya?`,
+        button: 'Ya, Hapus Periode',
+        danger: true,
+      }
     default:
-      return 'bg-secondary text-white'
+      return null
+  }
+})
+
+const executeConfirmAction = async () => {
+  if (!confirmAction.value) return
+  actionLoading.value = true
+  try {
+    if (confirmAction.value === 'HITUNG') {
+      await apiService.hitungSHU(periodeId.value)
+      toast.success('Perhitungan SHU selesai', `Alokasi SHU tahun ${periode.value?.tahun} berhasil dihitung.`)
+      confirmAction.value = null
+      await run()
+    } else if (confirmAction.value === 'TETAPKAN') {
+      await apiService.tetapkanSHU(periodeId.value)
+      toast.success('SHU ditetapkan', `Hasil SHU tahun ${periode.value?.tahun} telah dikunci.`)
+      confirmAction.value = null
+      await run()
+    } else if (confirmAction.value === 'BAGIKAN') {
+      await apiService.bagikanSHU(periodeId.value)
+      toast.success('SHU dibagikan', 'Simpanan sukarela anggota telah otomatis ditambahkan.')
+      confirmAction.value = null
+      await run()
+    } else if (confirmAction.value === 'HAPUS') {
+      await apiService.deletePeriodeTutupBuku(periodeId.value)
+      toast.success('Periode dihapus', `Periode tahun ${periode.value?.tahun} telah dihapus.`)
+      confirmAction.value = null
+      router.push({ name: 'tutup-buku-list' })
+    }
+  } catch {
+    // ErrorDialog otomatis menampilkan pesan API termasuk 503 bila KD2/KD3/KD5 tidak tersedia
+    confirmAction.value = null
+  } finally {
+    actionLoading.value = false
   }
 }
 
-const alokasiList = computed(() => {
-  return periode.value?.alokasi || []
-})
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && confirmAction.value && !actionLoading.value) {
+    closeConfirm()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
-  <div class="container py-4">
-    <!-- Breadcrumb & Header -->
-    <div
-      class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4"
-    >
-      <div>
-        <nav aria-label="breadcrumb">
-          <ol class="breadcrumb mb-1">
-            <li class="breadcrumb-item"><RouterLink to="/">Beranda</RouterLink></li>
-            <li class="breadcrumb-item">
-              <RouterLink to="/tutup-buku">Tutup Buku & SHU</RouterLink>
-            </li>
-            <li class="breadcrumb-item active" aria-current="page">
-              Periode {{ periode?.tahun || '...' }}
-            </li>
+  <div class="tutup-buku-detail-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <RouterLink
+          :to="{ name: 'tutup-buku-list' }"
+          class="ds-icon-btn"
+          aria-label="Kembali ke Daftar Periode Tutup Buku"
+        >
+          <AppIcon name="arrow-left" />
+        </RouterLink>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li><RouterLink :to="{ name: 'tutup-buku-list' }">Tutup Buku &amp; SHU</RouterLink></li>
+            <li aria-current="page">Tahun {{ periode?.tahun || '...' }}</li>
           </ol>
-        </nav>
-        <div class="d-flex align-items-center gap-2">
-          <h2 class="fw-bold mb-0">Tutup Buku Tahun {{ periode?.tahun || '' }}</h2>
-          <span
-            v-if="periode"
-            class="badge rounded-0 fs-6 px-3 py-1"
-            :class="getStatusBadge(periode.status)"
-          >
-            {{ periode.status }}
-          </span>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Tutup Buku Tahun {{ periode?.tahun || '' }}</h1>
+            <StatusBadge v-if="periode" :code="periode.status" />
+          </div>
+          <p v-if="periode" class="ds-page-header__desc ds-code">
+            {{ periode.id }} · Jasa Modal {{ periode.persenJasaModal }}% · Jasa Usaha
+            {{ periode.persenJasaUsaha }}%
+          </p>
         </div>
       </div>
 
-      <!-- Action Buttons Top Bar -->
-      <div v-if="periode" class="d-flex flex-wrap gap-2">
-        <!-- 1. State DRAF -->
+      <!-- Tombol Aksi Sesuai Status (maks 1 tombol primary) -->
+      <div v-if="canWrite && periode" class="ds-page-header__actions">
         <template v-if="periode.status === 'DRAF'">
           <button
-            class="btn btn-primary rounded-0 px-3 fw-semibold"
+            type="button"
+            class="ds-btn ds-btn--primary"
             :disabled="actionLoading"
-            @click="handleHitungSHU"
+            @click="openConfirm('HITUNG')"
           >
-            <span
-              v-if="actionLoading"
-              class="spinner-border spinner-border-sm me-1"
-              role="status"
-            ></span>
-            <i v-else class="bi bi-calculator me-1"></i> Hitung SHU
+            <AppIcon name="chart-bar" :size="16" />
+            <span>Hitung SHU</span>
           </button>
           <button
-            class="btn btn-outline-danger rounded-0 px-3"
+            type="button"
+            class="ds-btn ds-btn--danger"
             :disabled="actionLoading"
-            @click="showDeleteModal = true"
+            @click="openConfirm('HAPUS')"
           >
-            Hapus Periode
+            <span>Hapus Periode</span>
           </button>
         </template>
 
-        <!-- 2. State DIHITUNG -->
-        <template v-if="periode.status === 'DIHITUNG'">
+        <template v-else-if="periode.status === 'DIHITUNG'">
           <button
-            class="btn btn-outline-primary rounded-0 px-3 fw-semibold"
+            type="button"
+            class="ds-btn ds-btn--secondary"
             :disabled="actionLoading"
-            @click="handleHitungSHU"
+            @click="openConfirm('HITUNG')"
           >
-            <span
-              v-if="actionLoading"
-              class="spinner-border spinner-border-sm me-1"
-              role="status"
-            ></span>
-            <i v-else class="bi bi-arrow-clockwise me-1"></i> Hitung Ulang
+            <span>Hitung Ulang</span>
           </button>
           <button
-            class="btn btn-warning rounded-0 px-3 fw-semibold text-dark"
+            type="button"
+            class="ds-btn ds-btn--primary"
             :disabled="actionLoading"
-            @click="showTetapkanModal = true"
+            @click="openConfirm('TETAPKAN')"
           >
-            Tetapkan Hasil
+            <AppIcon name="check" :size="16" />
+            <span>Tetapkan SHU</span>
           </button>
           <button
-            class="btn btn-outline-danger rounded-0 px-3"
+            type="button"
+            class="ds-btn ds-btn--danger"
             :disabled="actionLoading"
-            @click="showDeleteModal = true"
+            @click="openConfirm('HAPUS')"
           >
-            Hapus Periode
+            <span>Hapus Periode</span>
           </button>
         </template>
 
-        <!-- 3. State DITETAPKAN -->
-        <template v-if="periode.status === 'DITETAPKAN'">
+        <template v-else-if="periode.status === 'DITETAPKAN'">
           <button
-            class="btn btn-success rounded-0 px-4 py-2 fw-bold shadow-sm"
+            type="button"
+            class="ds-btn ds-btn--primary"
             :disabled="actionLoading"
-            @click="showBagikanModal = true"
+            @click="openConfirm('BAGIKAN')"
           >
-            <span
-              v-if="actionLoading"
-              class="spinner-border spinner-border-sm me-1"
-              role="status"
-            ></span>
-            <i v-else class="bi bi-send-check me-1"></i> Bagikan SHU ke Simpanan Sukarela
+            <AppIcon name="hand-coins" :size="16" />
+            <span>Bagikan SHU</span>
           </button>
         </template>
+      </div>
+    </header>
 
-        <!-- 4. State DIBAGIKAN -->
-        <template v-if="periode.status === 'DIBAGIKAN'">
-          <span
-            class="badge bg-success-subtle text-success border border-success px-3 py-2 fs-6 rounded-0"
-          >
-            Telah Selesai Dibagikan
-          </span>
-        </template>
+    <!-- Loading -->
+    <div v-if="state === 'loading'" class="detail-stack">
+      <div class="stat-grid-4">
+        <div v-for="n in 4" :key="n" class="ds-stat">
+          <span class="ds-skeleton" style="width: 55%; height: 14px" />
+          <span class="ds-skeleton" style="width: 75%; height: 28px" />
+        </div>
       </div>
     </div>
 
-    <!-- Alert Messages -->
+    <!-- Error -->
+    <section v-else-if="state === 'error'" class="ds-card">
+      <div class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
+        </div>
+        <h2 class="ds-h3">Gagal memuat detail periode tutup buku</h2>
+        <p class="ds-body">Data periode tutup buku belum dapat diambil saat ini. Silakan coba lagi.</p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+      </div>
+    </section>
+
+    <!-- Success -->
+    <div v-else-if="periode" class="detail-stack">
+      <!-- 4 Kartu Ringkasan -->
+      <div class="stat-grid-4">
+        <div class="ds-stat ds-mod ds-mod--kd1">
+          <span class="ds-stat__label">Total SHU</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(periode.totalSHU) }}</div>
+          <div class="ds-stat__foot">
+            Modal {{ periode.persenJasaModal }}% · Usaha {{ periode.persenJasaUsaha }}%
+          </div>
+        </div>
+
+        <div class="ds-stat">
+          <span class="ds-stat__label">Total Jasa Modal</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(periode.totalJasaModalDibagikan ?? 0) }}</div>
+          <div class="ds-stat__foot">Kontribusi saldo simpanan</div>
+        </div>
+
+        <div class="ds-stat">
+          <span class="ds-stat__label">Total Jasa Usaha</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(periode.totalJasaUsahaDibagikan ?? 0) }}</div>
+          <div class="ds-stat__foot">Kontribusi pinjaman &amp; belanja</div>
+        </div>
+
+        <div class="ds-stat">
+          <span class="ds-stat__label">Sisa Pembulatan</span>
+          <div class="ds-stat__value ds-num">{{ rupiah(periode.sisaPembulatan ?? 0) }}</div>
+          <div class="ds-stat__foot">{{ angkaId(periode.jumlahPenerima ?? 0) }} anggota penerima</div>
+        </div>
+      </div>
+
+      <!-- Status Guidance Banner -->
+      <div v-if="periode.status === 'DRAF'" class="ds-alert ds-alert--info" role="status">
+        <AppIcon name="calendar-blank" />
+        <div>
+          Periode masih berstatus <strong>Draf</strong>. Klik <strong>Hitung SHU</strong> untuk
+          mengalkulasi alokasi SHU seluruh anggota yang memenuhi syarat.
+        </div>
+      </div>
+      <div v-else-if="periode.status === 'DIHITUNG'" class="ds-alert ds-alert--warning" role="status">
+        <AppIcon name="warning" />
+        <div>
+          Perhitungan selesai namun belum dikunci. Periksa rincian alokasi di bawah, lalu klik
+          <strong>Tetapkan SHU</strong> jika sudah sesuai.
+        </div>
+      </div>
+      <div v-else-if="periode.status === 'DITETAPKAN'" class="ds-alert ds-alert--info" role="status">
+        <AppIcon name="check" />
+        <div>
+          Hasil perhitungan ditetapkan pada {{ tanggalWaktu(periode.tanggalDitetapkan) }}. Klik
+          <strong>Bagikan SHU</strong> untuk menerbitkan simpanan sukarela anggota.
+        </div>
+      </div>
+      <div v-else class="ds-alert ds-alert--success" role="status">
+        <AppIcon name="check" />
+        <div>
+          SHU tahun {{ periode.tahun }} telah selesai dibagikan ke simpanan sukarela masing-masing
+          anggota penerima.
+        </div>
+      </div>
+
+      <!-- Tabel Alokasi Anggota -->
+      <section class="ds-table-card">
+        <form class="ds-toolbar" @submit.prevent="run">
+          <div class="ds-search ds-toolbar__search">
+            <AppIcon name="magnifying-glass" :size="16" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              class="ds-input"
+              placeholder="Cari nomor atau nama anggota..."
+              aria-label="Cari alokasi SHU anggota"
+            />
+          </div>
+
+          <div class="ds-toolbar__filters">
+            <button type="submit" class="ds-btn ds-btn--secondary ds-btn--sm">Cari</button>
+          </div>
+
+          <div class="ds-toolbar__end">
+            <span class="ds-caption">{{ alokasiList.length }} anggota terdaftar</span>
+          </div>
+        </form>
+
+        <div v-if="alokasiList.length === 0" class="ds-empty">
+          <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+            <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
+          </div>
+          <h2 class="ds-h3">Belum ada rincian alokasi SHU</h2>
+          <p class="ds-body">
+            {{
+              periode.status === 'DRAF'
+                ? 'Jalankan perhitungan SHU terlebih dahulu untuk menampilkan alokasi per anggota.'
+                : 'Tidak ada anggota yang cocok dengan kata kunci pencarian.'
+            }}
+          </p>
+        </div>
+
+        <div v-else class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>No. Anggota</th>
+                <th>Nama Anggota</th>
+                <th>Status</th>
+                <th class="is-num">Basis Simpanan</th>
+                <th class="is-num">Basis Transaksi</th>
+                <th class="is-num">Jasa Modal</th>
+                <th class="is-num">Jasa Usaha</th>
+                <th class="is-num">Total SHU</th>
+                <th class="is-action">Mutasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in alokasiList" :key="item.id">
+                <td>
+                  <RouterLink
+                    :to="{ name: 'anggota-detail', params: { id: item.anggotaId } }"
+                    class="ds-code"
+                  >
+                    {{ item.nomorAnggota }}
+                  </RouterLink>
+                </td>
+                <td class="ds-cell-main">{{ item.namaAnggota }}</td>
+                <td><StatusBadge :code="item.statusAnggota" /></td>
+                <td class="is-num is-sub">{{ rupiah(item.totalSimpanan) }}</td>
+                <td class="is-num is-sub">{{ rupiah(item.totalTransaksi) }}</td>
+                <td class="is-num">{{ rupiah(item.shuJasaModal) }}</td>
+                <td class="is-num">{{ rupiah(item.shuJasaUsaha) }}</td>
+                <td class="is-num ds-cell-main">{{ rupiah(item.totalSHU) }}</td>
+                <td class="is-action">
+                  <RouterLink
+                    v-if="item.simpananId"
+                    :to="{ name: 'simpanan-detail', params: { id: item.simpananId } }"
+                  >
+                    Simpanan
+                  </RouterLink>
+                  <span v-else class="is-sub">-</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Modal Konfirmasi Aksi (Hitung / Tetapkan / Bagikan / Hapus) -->
     <div
-      v-if="errorMessage"
-      class="alert alert-danger rounded-0 shadow-sm d-flex align-items-center mb-4"
+      v-if="confirmAction && confirmMeta"
+      class="ds-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tutup-buku-modal-title"
+      @click.self="closeConfirm"
     >
-      <div>{{ errorMessage }}</div>
-    </div>
-
-    <div
-      v-if="successMessage"
-      class="alert alert-success rounded-0 shadow-sm d-flex align-items-center mb-4"
-    >
-      <div>{{ successMessage }}</div>
-    </div>
-
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-danger" role="status">
-        <span class="visually-hidden">Memuat...</span>
-      </div>
-      <p class="text-muted mt-2 mb-0">Memuat data periode tutup buku...</p>
-    </div>
-
-    <template v-else-if="periode">
-      <!-- Summary Cards Grid -->
-      <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-lg-3">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-danger"
+      <div class="ds-modal">
+        <div class="ds-modal__head">
+          <h3 id="tutup-buku-modal-title" class="ds-h3">{{ confirmMeta.title }}</h3>
+          <button
+            type="button"
+            class="ds-icon-btn ds-icon-btn--plain"
+            aria-label="Tutup dialog"
+            :disabled="actionLoading"
+            @click="closeConfirm"
           >
-            <span class="text-muted small text-uppercase fw-semibold">Total Alokasi SHU</span>
-            <div class="fs-4 fw-bold font-monospace text-danger mt-1">
-              {{ formatRupiah(periode.totalSHU) }}
-            </div>
-            <div class="small text-muted mt-1">
-              Jasa Modal {{ periode.persenJasaModal }}% | Jasa Usaha {{ periode.persenJasaUsaha }}%
-            </div>
-          </div>
+            <AppIcon name="x" :size="16" />
+          </button>
         </div>
 
-        <div class="col-sm-6 col-lg-3">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-primary"
+        <div class="ds-modal__body">
+          <p class="ds-body">{{ confirmMeta.body }}</p>
+        </div>
+
+        <div class="ds-modal__foot">
+          <button
+            type="button"
+            class="ds-btn ds-btn--secondary"
+            :disabled="actionLoading"
+            @click="closeConfirm"
           >
-            <span class="text-muted small text-uppercase fw-semibold">Total Jasa Modal</span>
-            <div class="fs-4 fw-bold font-monospace text-primary mt-1">
-              {{ formatRupiah(periode.totalJasaModalDibagikan) }}
-            </div>
-            <div class="small text-muted mt-1">
-              Proporsi: {{ periode.persenJasaModal }}% dari total
-            </div>
-          </div>
-        </div>
-
-        <div class="col-sm-6 col-lg-3">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-success"
+            Batal
+          </button>
+          <button
+            type="button"
+            class="ds-btn"
+            :class="confirmMeta.danger ? 'ds-btn--danger' : 'ds-btn--primary'"
+            :disabled="actionLoading"
+            :aria-busy="actionLoading"
+            @click="executeConfirmAction"
           >
-            <span class="text-muted small text-uppercase fw-semibold">Total Jasa Usaha</span>
-            <div class="fs-4 fw-bold font-monospace text-success mt-1">
-              {{ formatRupiah(periode.totalJasaUsahaDibagikan) }}
-            </div>
-            <div class="small text-muted mt-1">
-              Proporsi: {{ periode.persenJasaUsaha }}% dari total
-            </div>
-          </div>
-        </div>
-
-        <div class="col-sm-6 col-lg-3">
-          <div
-            class="card border-0 shadow-sm rounded-0 p-3 h-100 bg-white border-start border-4 border-warning"
-          >
-            <span class="text-muted small text-uppercase fw-semibold">Penerima & Sisa</span>
-            <div class="fs-4 fw-bold mt-1 text-dark">
-              {{ periode.jumlahPenerima ?? 0 }}
-              <span class="fs-6 fw-normal text-muted">Anggota</span>
-            </div>
-            <div class="small text-muted mt-1 font-monospace">
-              Sisa Bulat: {{ formatRupiah(periode.sisaPembulatan) }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- State Banners -->
-      <div v-if="periode.status === 'DRAF'" class="alert alert-info rounded-0 shadow-sm mb-4">
-        Periode ini masih dalam status <strong>DRAF</strong>. Klik tombol
-        <strong>Hitung SHU</strong> di atas untuk mengambil data saldo simpanan anggota dan riwayat
-        transaksi eksternal untuk mengalkulasi alokasi secara otomatis.
-      </div>
-
-      <div
-        v-else-if="periode.status === 'DIHITUNG'"
-        class="alert alert-warning rounded-0 shadow-sm mb-4"
-      >
-        Perhitungan SHU telah selesai dilakukan namun <strong>belum ditetapkan</strong>. Periksa
-        rincian alokasi pada tabel di bawah. Jika sudah sesuai, klik tombol
-        <strong>Tetapkan Hasil</strong> untuk mengunci alokasi.
-      </div>
-
-      <div
-        v-else-if="periode.status === 'DITETAPKAN'"
-        class="alert alert-primary rounded-0 shadow-sm mb-4"
-      >
-        Hasil perhitungan telah <strong>Ditetapkan</strong> pada
-        {{ formatDate(periode.tanggalDitetapkan) }}. Tekan tombol <strong>Bagikan SHU</strong> untuk
-        mendistribusikan nominal SHU ke simpanan sukarela masing-masing anggota.
-      </div>
-
-      <!-- Table Section: Alokasi SHU Anggota -->
-      <div class="card border-0 shadow-sm rounded-0">
-        <div class="card-header bg-white border-bottom py-3">
-          <div
-            class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3"
-          >
-            <div>
-              <h5 class="card-title fw-bold mb-0">Rincian Alokasi SHU Anggota</h5>
-              <small class="text-muted"
-                >Total {{ alokasiList.length }} anggota terdaftar dalam alokasi</small
-              >
-            </div>
-            <div class="d-flex gap-2">
-              <input
-                type="text"
-                v-model="searchQuery"
-                @keyup.enter="handleSearch"
-                placeholder="Cari nomor / nama anggota..."
-                class="form-control form-control-sm rounded-0"
-                style="max-width: 250px"
-              />
-              <button
-                class="btn btn-sm btn-outline-secondary rounded-0 d-flex align-items-center"
-                @click="handleSearch"
-                title="Cari"
-              >
-                <i class="bi bi-search me-1"></i> Cari
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body p-0">
-          <div v-if="alokasiList.length === 0" class="text-center py-5 text-muted">
-            <p class="mt-2 mb-0">
-              {{
-                periode.status === 'DRAF'
-                  ? 'Klik "Hitung SHU" untuk mengenerate daftar alokasi anggota.'
-                  : 'Tidak ada data anggota ditemukan.'
-              }}
-            </p>
-          </div>
-
-          <div v-else class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-4">No. Anggota</th>
-                  <th>Nama Anggota</th>
-                  <th>Status</th>
-                  <th class="text-end">Basis Simpanan</th>
-                  <th class="text-end">Basis Transaksi</th>
-                  <th class="text-end text-primary">SHU Jasa Modal</th>
-                  <th class="text-end text-success">SHU Jasa Usaha</th>
-                  <th class="text-end fw-bold">Total SHU</th>
-                  <th class="pe-4 text-center">Simpanan Sukarela</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in alokasiList" :key="item.id">
-                  <td class="ps-4 font-monospace small">
-                    <RouterLink
-                      :to="`/anggota/${item.anggotaId}`"
-                      class="text-decoration-none fw-semibold"
-                    >
-                      {{ item.nomorAnggota }}
-                    </RouterLink>
-                  </td>
-                  <td class="fw-semibold">
-                    {{ item.namaAnggota }}
-                  </td>
-                  <td>
-                    <span
-                      class="badge rounded-0"
-                      :class="item.statusAnggota === 'AKTIF' ? 'bg-success' : 'bg-secondary'"
-                    >
-                      {{ item.statusAnggota }}
-                    </span>
-                  </td>
-                  <td class="text-end font-monospace small text-muted">
-                    {{ formatRupiah(item.totalSimpanan) }}
-                  </td>
-                  <td class="text-end font-monospace small text-muted">
-                    {{ formatRupiah(item.totalTransaksi) }}
-                  </td>
-                  <td class="text-end font-monospace text-primary fw-semibold">
-                    {{ formatRupiah(item.shuJasaModal) }}
-                  </td>
-                  <td class="text-end font-monospace text-success fw-semibold">
-                    {{ formatRupiah(item.shuJasaUsaha) }}
-                  </td>
-                  <td class="text-end font-monospace fw-bold fs-6 text-dark">
-                    {{ formatRupiah(item.totalSHU) }}
-                  </td>
-                  <td class="pe-4 text-center">
-                    <RouterLink
-                      v-if="item.simpananId"
-                      :to="`/simpanan/${item.simpananId}`"
-                      class="btn btn-sm btn-outline-success rounded-0 py-0 px-2"
-                      title="Lihat Mutasi Simpanan Sukarela"
-                    >
-                      Sukarela
-                    </RouterLink>
-                    <span v-else class="text-muted small">-</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </template>
-
-    <!-- Modal Konfirmasi Hapus -->
-    <div
-      v-if="showDeleteModal"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background: rgba(0, 0, 0, 0.5)"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-0 border-0 shadow">
-          <div class="modal-header bg-danger text-white rounded-0">
-            <h5 class="modal-title fw-bold">Konfirmasi Hapus Periode</h5>
-            <button
-              type="button"
-              class="btn-close btn-close-white"
-              @click="showDeleteModal = false"
-            ></button>
-          </div>
-          <div class="modal-body p-4">
-            <p>
-              Apakah Anda yakin ingin menghapus periode tutup buku tahun
-              <strong>{{ periode?.tahun }}</strong
-              >?
-            </p>
-            <p class="text-danger small mb-0">
-              Tindakan ini akan menghapus seluruh data draf/hasil perhitungan SHU tahun ini.
-            </p>
-          </div>
-          <div class="modal-footer border-0">
-            <button
-              type="button"
-              class="btn btn-outline-secondary rounded-0"
-              @click="showDeleteModal = false"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              class="btn btn-danger rounded-0"
-              :disabled="actionLoading"
-              @click="handleDeletePeriode"
-            >
-              <span v-if="actionLoading" class="spinner-border spinner-border-sm me-1"></span>
-              Ya, Hapus Periode
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal Konfirmasi Tetapkan -->
-    <div
-      v-if="showTetapkanModal"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background: rgba(0, 0, 0, 0.5)"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-0 border-0 shadow">
-          <div class="modal-header bg-warning text-dark rounded-0">
-            <h5 class="modal-title fw-bold">Konfirmasi Penetapan Hasil SHU</h5>
-            <button type="button" class="btn-close" @click="showTetapkanModal = false"></button>
-          </div>
-          <div class="modal-body p-4">
-            <p>
-              Apakah Anda yakin ingin menetapkan hasil perhitungan SHU untuk tahun
-              <strong>{{ periode?.tahun }}</strong
-              >?
-            </p>
-            <div class="alert alert-light border rounded-0 small">
-              <div><strong>Total SHU:</strong> {{ formatRupiah(periode?.totalSHU) }}</div>
-              <div>
-                <strong>Jumlah Anggota Penerima:</strong> {{ periode?.jumlahPenerima }} orang
-              </div>
-            </div>
-            <p class="text-muted small mb-0">
-              Setelah ditetapkan, hasil perhitungan terkunci dan siap dibagikan ke rekening simpanan
-              sukarela anggota.
-            </p>
-          </div>
-          <div class="modal-footer border-0">
-            <button
-              type="button"
-              class="btn btn-outline-secondary rounded-0"
-              @click="showTetapkanModal = false"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              class="btn btn-warning rounded-0 fw-semibold"
-              :disabled="actionLoading"
-              @click="handleTetapkanSHU"
-            >
-              <span v-if="actionLoading" class="spinner-border spinner-border-sm me-1"></span>
-              Ya, Tetapkan SHU
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal Konfirmasi Bagikan -->
-    <div
-      v-if="showBagikanModal"
-      class="modal fade show d-block"
-      tabindex="-1"
-      style="background: rgba(0, 0, 0, 0.5)"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-0 border-0 shadow">
-          <div class="modal-header bg-success text-white rounded-0">
-            <h5 class="modal-title fw-bold">Konfirmasi Pembagian SHU</h5>
-            <button
-              type="button"
-              class="btn-close btn-close-white"
-              @click="showBagikanModal = false"
-            ></button>
-          </div>
-          <div class="modal-body p-4">
-            <div class="text-center mb-3">
-              <h5 class="mt-2 fw-bold">Distribusikan SHU ke Anggota</h5>
-            </div>
-            <p>
-              Sistem akan membuat transaksi <strong>Simpanan Sukarela</strong> secara otomatis
-              kepada <strong>{{ periode?.jumlahPenerima }}</strong> anggota penerima dengan total
-              nominal <strong>{{ formatRupiah(periode?.totalSHUDibagikan) }}</strong
-              >.
-            </p>
-            <div class="alert alert-warning rounded-0 small mb-0">
-              <strong>PENTING:</strong> Tindakan ini bersifat permanen dan tidak dapat dibatalkan
-              kembali!
-            </div>
-          </div>
-          <div class="modal-footer border-0">
-            <button
-              type="button"
-              class="btn btn-outline-secondary rounded-0"
-              @click="showBagikanModal = false"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              class="btn btn-success rounded-0 fw-bold"
-              :disabled="actionLoading"
-              @click="handleBagikanSHU"
-            >
-              <span v-if="actionLoading" class="spinner-border spinner-border-sm me-1"></span>
-              Ya, Bagikan Sekarang
-            </button>
-          </div>
+            {{ confirmMeta.button }}
+          </button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.detail-stack {
+  display: grid;
+  gap: var(--mb-space-6);
+}
+
+.stat-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mb-space-4);
+}
+
+@media (max-width: 1023px) {
+  .stat-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .stat-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

@@ -1,23 +1,31 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { apiService, type AkunResponse } from '@/services/api'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { apiService, type AkunResponse, type Role } from '@/services/api'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
-const akunList = ref<AkunResponse[]>([])
-const loading = ref(true)
-const error = ref<string | null>(null)
+const route = useRoute()
+const router = useRouter()
+const { canWrite } = useAccess()
 
-// Filters
-const search = ref('')
-const selectedRole = ref('ALL')
-const selectedStatus = ref('ALL')
+const ROLE_LABEL: Record<Role, string> = {
+  ADMIN: 'Admin',
+  PENGURUS: 'Pengurus',
+  KASIR: 'Kasir',
+  PETUGAS_GUDANG: 'Petugas Gudang',
+  ANGGOTA: 'Anggota',
+}
 
 const roleOptions = [
   { value: 'ALL', label: 'Semua Role' },
-  { value: 'ADMIN', label: 'ADMIN' },
-  { value: 'PENGURUS', label: 'PENGURUS' },
-  { value: 'KASIR', label: 'KASIR' },
-  { value: 'PETUGAS_GUDANG', label: 'PETUGAS GUDANG' },
-  { value: 'ANGGOTA', label: 'ANGGOTA' },
+  { value: 'ADMIN', label: 'Admin' },
+  { value: 'PENGURUS', label: 'Pengurus' },
+  { value: 'KASIR', label: 'Kasir' },
+  { value: 'PETUGAS_GUDANG', label: 'Petugas Gudang' },
+  { value: 'ANGGOTA', label: 'Anggota' },
 ]
 
 const statusOptions = [
@@ -26,30 +34,35 @@ const statusOptions = [
   { value: 'false', label: 'Nonaktif' },
 ]
 
-const fetchAkun = async () => {
-  loading.value = true
-  error.value = null
-  try {
+const search = ref((route.query.search as string) ?? '')
+const selectedRole = ref((route.query.role as string) ?? 'ALL')
+const selectedStatus = ref((route.query.status as string) ?? 'ALL')
+const page = ref(Math.max(1, Number(route.query.page ?? 1) || 1))
+const perPage = 10
+
+const {
+  data: akunList,
+  state,
+  run,
+  retry,
+} = useAsync<AkunResponse[]>(
+  async () => {
     const isAktifParam =
       selectedStatus.value === 'ALL' ? undefined : selectedStatus.value === 'true'
-
     const res = await apiService.getAllAkun(
       selectedRole.value === 'ALL' ? undefined : selectedRole.value,
       isAktifParam,
     )
-    akunList.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat daftar akun'
-  } finally {
-    loading.value = false
-  }
-}
+    return res.data.data ?? []
+  },
+  { immediate: true },
+)
 
-// Client-side search filtering by username and name
 const filteredAkunList = computed(() => {
-  if (!search.value.trim()) return akunList.value
+  const list = akunList.value ?? []
+  if (!search.value.trim()) return list
   const q = search.value.toLowerCase().trim()
-  return akunList.value.filter(
+  return list.filter(
     (a) =>
       a.username.toLowerCase().includes(q) ||
       a.nama.toLowerCase().includes(q) ||
@@ -57,180 +70,229 @@ const filteredAkunList = computed(() => {
   )
 })
 
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredAkunList.value.length / perPage)))
+
+const paginatedAkunList = computed(() => {
+  const safePage = Math.min(page.value, totalPages.value)
+  const start = (safePage - 1) * perPage
+  return filteredAkunList.value.slice(start, start + perPage)
+})
+
+const hasActiveFilter = computed(
+  () => search.value.trim() !== '' || selectedRole.value !== 'ALL' || selectedStatus.value !== 'ALL',
+)
+
+const syncQuery = () => {
+  const query: Record<string, string> = {}
+  if (search.value.trim()) query.search = search.value.trim()
+  if (selectedRole.value !== 'ALL') query.role = selectedRole.value
+  if (selectedStatus.value !== 'ALL') query.status = selectedStatus.value
+  if (page.value > 1) query.page = String(page.value)
+  router.replace({ query })
+}
+
+watch([selectedRole, selectedStatus], () => {
+  page.value = 1
+  syncQuery()
+  run()
+})
+
+watch(search, () => {
+  page.value = 1
+  syncQuery()
+})
+
+watch(page, () => {
+  syncQuery()
+})
+
 const resetFilter = () => {
   search.value = ''
   selectedRole.value = 'ALL'
   selectedStatus.value = 'ALL'
-  fetchAkun()
+  page.value = 1
+  syncQuery()
+  run()
 }
 
-const getRoleBadgeClass = (role: string) => {
-  switch (role) {
-    case 'ADMIN':
-      return 'bg-dark text-white'
-    case 'PENGURUS':
-      return 'bg-danger text-white'
-    case 'KASIR':
-      return 'bg-warning text-dark'
-    case 'PETUGAS_GUDANG':
-      return 'bg-info text-dark'
-    case 'ANGGOTA':
-      return 'bg-success text-white'
-    default:
-      return 'bg-secondary text-white'
-  }
+const assignmentText = (akun: AkunResponse): string => {
+  if (akun.role === 'ANGGOTA' && akun.anggotaId) return `Anggota ${akun.anggotaId}`
+  if (akun.role === 'KASIR' && akun.geraiId) return `Gerai ${akun.geraiId}`
+  if (akun.role === 'PETUGAS_GUDANG' && akun.gudangId) return `Gudang ${akun.gudangId}`
+  return '-'
 }
-
-onMounted(() => {
-  fetchAkun()
-})
 </script>
 
 <template>
-  <div class="akun-list-view">
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-      <div>
-        <h3 class="fw-bold mb-1">Daftar Akun Pengguna SIKopDes</h3>
-        <p class="text-muted mb-0">
-          Kelola kredensial akun dan peran otorisasi sistem koperasi desa
-        </p>
+  <div class="akun-list-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-umum" /></svg>
+        </div>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Umum</li>
+            <li aria-current="page">Akun Pengguna</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Daftar Akun Pengguna</h1>
+          </div>
+          <p class="ds-page-header__desc">
+            Kelola kredensial akun, penugasan entitas, dan status akses seluruh pengguna SIKopDes.
+          </p>
+        </div>
       </div>
-      <div>
-        <RouterLink to="/akun/create" class="btn btn-primary fw-semibold shadow-sm">
-          + Tambah Akun Baru
+
+      <div class="ds-page-header__actions">
+        <RouterLink v-if="canWrite" :to="{ name: 'akun-create' }" class="ds-btn ds-btn--primary">
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Akun</span>
         </RouterLink>
       </div>
-    </div>
+    </header>
 
-    <!-- Filter Card -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div class="card-body p-3">
-        <div class="row g-2 align-items-end">
-          <!-- Search Bar -->
-          <div class="col-12 col-md-5">
-            <label class="form-label text-muted small mb-1 fw-semibold">Pencarian Akun</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-search"></i></span>
-              <input
-                type="text"
-                class="form-control border-start-0"
-                placeholder="Cari Username, Nama, atau ID..."
-                v-model="search"
-              />
-            </div>
-          </div>
-
-          <!-- Role Filter -->
-          <div class="col-6 col-md-3">
-            <label class="form-label text-muted small mb-1 fw-semibold">Peran (Role)</label>
-            <select class="form-select" v-model="selectedRole" @change="fetchAkun">
-              <option v-for="opt in roleOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-          </div>
-
-          <!-- Status Filter -->
-          <div class="col-6 col-md-2">
-            <label class="form-label text-muted small mb-1 fw-semibold">Status</label>
-            <select class="form-select" v-model="selectedStatus" @change="fetchAkun">
-              <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-          </div>
-
-          <!-- Reset Button -->
-          <div class="col-12 col-md-2 d-flex justify-content-end gap-2">
-            <button class="btn btn-outline-secondary w-100" @click="resetFilter">Reset</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Error Alert -->
-    <div v-if="error" class="alert alert-danger alert-dismissible fade show" role="alert">
-      {{ error }}
-      <button type="button" class="btn-close" @click="error = null"></button>
-    </div>
-
-    <!-- Table Card -->
-    <div class="card border-0 shadow-sm">
-      <div class="card-body p-0">
-        <!-- Loading -->
-        <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-danger" role="status">
-            <span class="visually-hidden">Memuat data...</span>
-          </div>
-          <p class="mt-2 text-muted small">Memuat daftar akun...</p>
+    <section class="ds-table-card">
+      <!-- Toolbar Pencarian & Filter -->
+      <div class="ds-toolbar">
+        <div class="ds-search ds-toolbar__search">
+          <AppIcon name="magnifying-glass" :size="16" />
+          <input
+            v-model="search"
+            type="search"
+            class="ds-input"
+            placeholder="Cari ID akun, username, atau nama..."
+            aria-label="Cari akun"
+          />
         </div>
 
-        <!-- Empty State -->
-        <div v-else-if="filteredAkunList.length === 0" class="text-center py-5 text-muted">
-          <p class="mt-2 mb-1 fw-semibold">Tidak ada akun yang sesuai dengan filter pencarian.</p>
-          <button class="btn btn-sm btn-outline-primary mt-2" @click="resetFilter">
+        <div class="ds-toolbar__filters">
+          <select v-model="selectedRole" class="ds-select" aria-label="Filter role">
+            <option v-for="opt in roleOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+
+          <select v-model="selectedStatus" class="ds-select" aria-label="Filter status aktif">
+            <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
+        <div v-if="hasActiveFilter" class="ds-toolbar__end">
+          <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" @click="resetFilter">
             Reset Filter
           </button>
         </div>
+      </div>
 
-        <!-- Table -->
-        <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+      <!-- Loading Skeleton -->
+      <div v-if="state === 'loading'" class="ds-table-wrap">
+        <table class="ds-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>ID Akun</th>
+              <th>Username</th>
+              <th>Nama Lengkap</th>
+              <th>Role</th>
+              <th>Penugasan</th>
+              <th>Status</th>
+              <th class="is-action">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="n in 5" :key="n">
+              <td v-for="c in 8" :key="c">
+                <span class="ds-skeleton" style="width: 75%" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Error State -->
+      <div v-else-if="state === 'error'" class="ds-empty ds-empty--error">
+        <div class="ds-empty__icon" aria-hidden="true">
+          <AppIcon name="cloud-slash" :size="34" />
+        </div>
+        <h2 class="ds-h3">Gagal memuat daftar akun</h2>
+        <p class="ds-body">
+          Data akun belum bisa diambil saat ini. Periksa koneksi atau coba muat ulang.
+        </p>
+        <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="filteredAkunList.length === 0" class="ds-empty">
+        <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-umum" /></svg>
+        </div>
+        <h2 class="ds-h3">
+          {{ hasActiveFilter ? 'Tidak ada akun yang cocok' : 'Belum ada akun terdaftar' }}
+        </h2>
+        <p class="ds-body">
+          {{
+            hasActiveFilter
+              ? 'Coba ubah kata kunci pencarian atau reset filter role dan status.'
+              : 'Tambahkan akun baru untuk pengurus, kasir, petugas gudang, atau anggota.'
+          }}
+        </p>
+        <button
+          v-if="hasActiveFilter"
+          type="button"
+          class="ds-btn ds-btn--secondary"
+          @click="resetFilter"
+        >
+          Reset Filter
+        </button>
+        <RouterLink
+          v-else-if="canWrite"
+          :to="{ name: 'akun-create' }"
+          class="ds-btn ds-btn--primary"
+        >
+          <AppIcon name="plus" :size="16" />
+          <span>Tambah Akun</span>
+        </RouterLink>
+      </div>
+
+      <!-- Data Table -->
+      <template v-else>
+        <div class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
               <tr>
-                <th scope="col" class="text-center" style="width: 50px">No</th>
-                <th scope="col">ID Akun</th>
-                <th scope="col">Username</th>
-                <th scope="col">Nama Lengkap</th>
-                <th scope="col">Role</th>
-                <th scope="col">Penugasan / Terkait</th>
-                <th scope="col" class="text-center">Status</th>
-                <th scope="col" class="text-center" style="width: 90px">Aksi</th>
+                <th>No</th>
+                <th>ID Akun</th>
+                <th>Username</th>
+                <th>Nama Lengkap</th>
+                <th>Role</th>
+                <th>Penugasan</th>
+                <th>Status</th>
+                <th class="is-action">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(akun, index) in filteredAkunList" :key="akun.id">
-                <td class="text-center text-muted small">{{ index + 1 }}</td>
-                <td class="fw-semibold font-monospace text-primary">{{ akun.id }}</td>
-                <td class="fw-bold font-monospace">{{ akun.username }}</td>
-                <td>{{ akun.nama }}</td>
+              <tr v-for="(akun, index) in paginatedAkunList" :key="akun.id">
+                <td class="is-sub">{{ (page - 1) * perPage + index + 1 }}</td>
                 <td>
-                  <span class="badge" :class="getRoleBadgeClass(akun.role)">
-                    {{ akun.role }}
-                  </span>
+                  <RouterLink
+                    :to="{ name: 'akun-detail', params: { id: akun.id } }"
+                    class="ds-code"
+                  >
+                    {{ akun.id }}
+                  </RouterLink>
                 </td>
-                <td class="small">
-                  <span
-                    v-if="akun.role === 'ANGGOTA' && akun.anggotaId"
-                    class="badge bg-light text-dark border font-monospace"
-                  >
-                    Anggota: {{ akun.anggotaId }}
-                  </span>
-                  <span
-                    v-else-if="akun.role === 'KASIR' && akun.geraiId"
-                    class="badge bg-light text-dark border font-monospace"
-                  >
-                    Gerai: {{ akun.geraiId }}
-                  </span>
-                  <span
-                    v-else-if="akun.role === 'PETUGAS_GUDANG' && akun.gudangId"
-                    class="badge bg-light text-dark border font-monospace"
-                  >
-                    Gudang: {{ akun.gudangId }}
-                  </span>
-                  <span v-else class="text-muted">-</span>
+                <td class="ds-code ds-cell-main">{{ akun.username }}</td>
+                <td class="ds-cell-main">{{ akun.nama }}</td>
+                <td>{{ ROLE_LABEL[akun.role] ?? akun.role }}</td>
+                <td class="ds-code is-sub">{{ assignmentText(akun) }}</td>
+                <td>
+                  <StatusBadge :code="akun.isAktif ? 'AKTIF' : 'NONAKTIF'" />
                 </td>
-                <td class="text-center">
-                  <span
-                    class="badge"
-                    :class="akun.isAktif ? 'bg-success text-white' : 'bg-danger text-white'"
-                  >
-                    {{ akun.isAktif ? 'Aktif' : 'Nonaktif' }}
-                  </span>
-                </td>
-                <td class="text-center">
-                  <RouterLink :to="`/akun/${akun.id}`" class="btn btn-sm btn-outline-primary">
+                <td class="is-action">
+                  <RouterLink :to="{ name: 'akun-detail', params: { id: akun.id } }">
                     Detail
                   </RouterLink>
                 </td>
@@ -238,15 +300,48 @@ onMounted(() => {
             </tbody>
           </table>
         </div>
-      </div>
-      <div
-        v-if="filteredAkunList.length > 0"
-        class="card-footer bg-white border-top text-muted small d-flex justify-content-between align-items-center"
-      >
-        <span
-          >Menampilkan <strong>{{ filteredAkunList.length }}</strong> akun pengguna.</span
-        >
-      </div>
-    </div>
+
+        <!-- Pagination -->
+        <div class="ds-pagination">
+          <span>
+            Menampilkan {{ (page - 1) * perPage + 1 }}–{{
+              Math.min(page * perPage, filteredAkunList.length)
+            }}
+            dari {{ filteredAkunList.length }} akun
+          </span>
+
+          <div v-if="totalPages > 1" class="ds-pagination__pages">
+            <button
+              type="button"
+              class="ds-page-btn"
+              :disabled="page <= 1"
+              aria-label="Halaman sebelumnya"
+              @click="page--"
+            >
+              Sebelumnya
+            </button>
+            <button
+              v-for="p in totalPages"
+              :key="p"
+              type="button"
+              class="ds-page-btn"
+              :aria-current="p === page ? 'page' : undefined"
+              @click="page = p"
+            >
+              {{ p }}
+            </button>
+            <button
+              type="button"
+              class="ds-page-btn"
+              :disabled="page >= totalPages"
+              aria-label="Halaman berikutnya"
+              @click="page++"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </template>
+    </section>
   </div>
 </template>

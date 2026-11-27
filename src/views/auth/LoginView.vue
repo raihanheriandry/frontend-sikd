@@ -2,24 +2,26 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import ErrorDialog from '@/components/ds/ErrorDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
+const isDev = import.meta.env.DEV
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
-const error = ref<string | null>(null)
+const formError = ref<string | null>(null)
+const fieldErrors = ref<{ username?: string; password?: string }>({})
 const sessionExpiredMsg = ref(false)
 
 onMounted(() => {
-  // Check if session expired query param is present
   if (route.query.sessionExpired === 'true') {
     sessionExpiredMsg.value = true
   }
 
-  // If already logged in, redirect to default route
   if (authStore.isAuthenticated) {
     const redirectPath = (route.query.redirect as string) || authStore.getDefaultRoute()
     router.replace(redirectPath)
@@ -27,19 +29,22 @@ onMounted(() => {
 })
 
 const handleLogin = async () => {
+  fieldErrors.value = {}
+  formError.value = null
+
   if (!username.value.trim() || !password.value) {
-    error.value = 'Silakan masukkan username dan password Anda'
+    if (!username.value.trim()) fieldErrors.value.username = 'Username wajib diisi'
+    if (!password.value) fieldErrors.value.password = 'Password wajib diisi'
+    formError.value = 'Silakan masukkan username dan password Anda'
     return
   }
 
   loading.value = true
-  error.value = null
   sessionExpiredMsg.value = false
 
   try {
     await authStore.login(username.value.trim(), password.value)
 
-    // Determine destination route
     const redirectParam = route.query.redirect as string
     if (redirectParam && redirectParam !== '/login') {
       router.push(redirectParam)
@@ -47,10 +52,14 @@ const handleLogin = async () => {
       router.push(authStore.getDefaultRoute())
     }
   } catch (err: any) {
-    error.value =
-      err.response?.data?.message ||
-      err.message ||
-      'Username atau password salah, atau akun Anda belum aktif'
+    // Jangan kosongkan isian form; pop-up ErrorDialog dibuka otomatis oleh interceptor api.ts
+    const serverFieldErrors = err?.appError?.fieldErrors
+    if (serverFieldErrors) {
+      fieldErrors.value = {
+        username: serverFieldErrors.username,
+        password: serverFieldErrors.password,
+      }
+    }
   } finally {
     loading.value = false
   }
@@ -58,145 +67,147 @@ const handleLogin = async () => {
 </script>
 
 <template>
-  <div class="login-view-wrapper py-5">
-    <div class="row justify-content-center">
-      <div class="col-12 col-sm-10 col-md-8 col-lg-5 col-xl-4">
-        <!-- Brand Header Banner -->
-        <div class="text-center mb-4">
-          <div class="d-inline-flex align-items-center gap-2 mb-2">
-            <span class="brand-badge fs-5">SIKopDes</span>
-            <span class="fs-5 fw-bold text-dark">Desa Merah Biru</span>
-          </div>
-          <p class="text-muted small mb-0">Sistem Informasi Pengelolaan Koperasi Desa Terpadu</p>
-        </div>
-
-        <!-- Session Expired Warning Alert -->
-        <div
-          v-if="sessionExpiredMsg"
-          class="alert alert-warning border-0 border-start border-warning border-4 shadow-sm mb-3 py-2 px-3 small"
-          role="alert"
-        >
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
-            <div>
-              <strong>Sesi Telah Berakhir:</strong> Silakan login kembali untuk melanjutkan
-              aktivitas Anda.
-            </div>
-          </div>
-        </div>
-
-        <!-- Login Error Alert -->
-        <div
-          v-if="error"
-          class="alert alert-danger border-0 border-start border-danger border-4 shadow-sm mb-3 py-2 px-3 small"
-          role="alert"
-        >
-          <div class="d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-x-circle-fill fs-5 text-danger"></i>
-              <div>{{ error }}</div>
-            </div>
-            <button type="button" class="btn-close btn-close-sm" @click="error = null"></button>
-          </div>
-        </div>
-
-        <!-- Login Card -->
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white py-3 border-bottom text-center">
-            <h5 class="fw-bold mb-0 text-dark">
-              <i class="bi bi-shield-lock text-danger me-2"></i>Masuk ke Akun
-            </h5>
-            <small class="text-muted">Gunakan kredensial akun SIKopDes Anda</small>
-          </div>
-
-          <div class="card-body p-4">
-            <form @submit.prevent="handleLogin">
-              <!-- Username -->
-              <div class="mb-3">
-                <label for="username" class="form-label small fw-semibold text-dark">
-                  Username <span class="text-danger">*</span>
-                </label>
-                <div class="input-group">
-                  <span class="input-group-text bg-white border-end-0 text-muted">
-                    <i class="bi bi-person"></i>
-                  </span>
-                  <input
-                    id="username"
-                    type="text"
-                    class="form-control border-start-0"
-                    placeholder="Masukkan username"
-                    v-model="username"
-                    :disabled="loading"
-                    autocomplete="username"
-                    required
-                  />
-                </div>
-              </div>
-
-              <!-- Password -->
-              <div class="mb-4">
-                <label for="password" class="form-label small fw-semibold text-dark">
-                  Password <span class="text-danger">*</span>
-                </label>
-                <div class="input-group">
-                  <span class="input-group-text bg-white border-end-0 text-muted">
-                    <i class="bi bi-key"></i>
-                  </span>
-                  <input
-                    id="password"
-                    type="password"
-                    class="form-control border-start-0"
-                    placeholder="Masukkan password"
-                    v-model="password"
-                    :disabled="loading"
-                    autocomplete="current-password"
-                    required
-                  />
-                </div>
-              </div>
-
-              <!-- Submit Button -->
-              <button
-                type="submit"
-                class="btn btn-danger w-100 py-2 fw-semibold d-flex justify-content-center align-items-center gap-2"
-                :disabled="loading"
-              >
-                <span v-if="loading" class="spinner-border spinner-border-sm" role="status"></span>
-                <i v-else class="bi bi-box-arrow-in-right"></i>
-                <span>{{ loading ? 'Memverifikasi...' : 'Masuk Sekarang' }}</span>
-              </button>
-            </form>
-          </div>
-
-          <!-- Quick Test Credentials Hint -->
-          <div class="card-footer bg-light border-top p-3 small text-muted">
-            <div class="fw-semibold text-dark mb-1">
-              <i class="bi bi-info-circle text-primary me-1"></i>Akun Bawaan Sistem (Seeder):
-            </div>
-            <div class="d-flex flex-wrap gap-2 extra-small mt-1">
-              <span class="badge bg-secondary">admin / admin123</span>
-              <span class="badge bg-secondary">pengurus / pengurus123</span>
-              <span class="badge bg-secondary">anggota1 / anggota123</span>
-              <span class="badge bg-secondary">kasir1 / kasir123</span>
-              <span class="badge bg-secondary">gudang1 / gudang123</span>
-            </div>
-          </div>
+  <div class="login-page">
+    <div class="login-container">
+      <!-- Brand Header -->
+      <div class="login-brand">
+        <svg class="ds-logo ds-logo--lg" role="img" aria-label="Logo Koperasi Merah Biru">
+          <use href="#logo" />
+        </svg>
+        <div class="login-brand__text">
+          <div class="ds-h1">SIKopDes</div>
+          <div class="ds-overline ds-text-secondary">Desa Merah Biru</div>
         </div>
       </div>
+
+      <!-- Session Expired Banner -->
+      <div v-if="sessionExpiredMsg" class="ds-alert ds-alert--warning" role="alert">
+        <AppIcon name="warning" />
+        <div>
+          <div class="ds-alert__title">Sesi berakhir</div>
+          <div class="ds-body">Sesi berakhir, silakan login kembali untuk melanjutkan aktivitas kamu.</div>
+        </div>
+      </div>
+
+      <!-- Local Form Validation Banner -->
+      <div v-if="formError" class="ds-alert ds-alert--danger" role="alert">
+        <AppIcon name="warning" />
+        <div>{{ formError }}</div>
+      </div>
+
+      <!-- Login Card -->
+      <section class="ds-card">
+        <div class="ds-card__head">
+          <div>
+            <h1 class="ds-h2">Masuk ke Akun</h1>
+            <p class="ds-caption">Gunakan username dan password akun SIKopDes kamu.</p>
+          </div>
+        </div>
+
+        <div class="ds-card__body">
+          <form class="login-form" novalidate @submit.prevent="handleLogin">
+            <div class="ds-field" :class="{ 'is-invalid': fieldErrors.username }">
+              <label for="username" class="ds-field__label">
+                Username <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="username"
+                v-model="username"
+                type="text"
+                class="ds-input"
+                placeholder="Masukkan username"
+                :disabled="loading"
+                autocomplete="username"
+                required
+              />
+              <div v-if="fieldErrors.username" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ fieldErrors.username }}</span>
+              </div>
+            </div>
+
+            <div class="ds-field" :class="{ 'is-invalid': fieldErrors.password }">
+              <label for="password" class="ds-field__label">
+                Password <span class="ds-field__req">*</span>
+              </label>
+              <input
+                id="password"
+                v-model="password"
+                type="password"
+                class="ds-input"
+                placeholder="Masukkan password"
+                :disabled="loading"
+                autocomplete="current-password"
+                required
+              />
+              <div v-if="fieldErrors.password" class="ds-field__error">
+                <AppIcon name="warning" :size="14" />
+                <span>{{ fieldErrors.password }}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="ds-btn ds-btn--primary ds-btn--block"
+              :disabled="loading"
+              :aria-busy="loading"
+            >
+              Masuk
+            </button>
+          </form>
+
+          <div v-if="isDev" class="login-dev-note">
+            <span class="ds-caption">Tanpa backend aktif?</span>
+            <RouterLink to="/dev-login" class="ds-caption">Masuk mode development</RouterLink>
+          </div>
+        </div>
+      </section>
     </div>
+
+    <ErrorDialog />
   </div>
 </template>
 
 <style scoped>
-.brand-badge {
-  background-color: #b91c1c;
-  color: #ffffff;
-  padding: 0.25rem 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--mb-space-6) var(--mb-space-4);
+  background: var(--mb-bg-canvas);
 }
 
-.extra-small {
-  font-size: 0.75rem;
+.login-container {
+  width: min(420px, 100%);
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mb-space-3);
+  margin-bottom: var(--mb-space-2);
+}
+
+.login-brand__text {
+  display: grid;
+  gap: 2px;
+}
+
+.login-form {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.login-dev-note {
+  margin-top: var(--mb-space-4);
+  padding-top: var(--mb-space-4);
+  border-top: 1px solid var(--mb-border);
+  display: flex;
+  justify-content: center;
+  gap: var(--mb-space-2);
+  flex-wrap: wrap;
 }
 </style>

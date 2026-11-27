@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { apiService, type StatistikData } from '@/services/api'
-import { formatRupiah, getStatusBadge } from '@/utils/formatters'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import Chart from 'chart.js/auto'
+import { apiService, type StatistikData } from '@/services/api'
+import { useAsync } from '@/composables/useAsync'
+import { getStatusMeta } from '@/design-system/status'
+import { angkaId, rupiah, rupiahRingkas } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
 
-const statistik = ref<StatistikData | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
-
-// Filters
-const tahun = ref<number>(2026)
-const periodeType = ref<string>('ALL')
+const tahun = ref<number>(new Date().getFullYear())
+const periodeType = ref<'ALL' | 'MONTHLY' | 'QUARTERLY'>('ALL')
 const filterValue = ref<string>('ALL')
 
 const statusCanvasRef = ref<HTMLCanvasElement | null>(null)
@@ -19,77 +17,73 @@ const trendCanvasRef = ref<HTMLCanvasElement | null>(null)
 let statusChartInstance: Chart | null = null
 let trendChartInstance: Chart | null = null
 
-const fetchStatistik = async () => {
-  loading.value = true
-  error.value = null
-  try {
+const {
+  data: statistik,
+  state,
+  run,
+  retry,
+} = useAsync<StatistikData>(
+  async () => {
     const res = await apiService.getStatistik(tahun.value, periodeType.value, filterValue.value)
-    statistik.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat data statistik'
-  } finally {
-    loading.value = false
-  }
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
 
-  if (statistik.value && !error.value) {
-    await nextTick()
-    renderCharts()
-  }
+const readToken = (varName: string, fallback: string): string => {
+  if (typeof window === 'undefined') return fallback
+  const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
+  return val || fallback
 }
 
-const handlePeriodeTypeChange = () => {
-  if (periodeType.value === 'ALL') {
-    filterValue.value = 'ALL'
-  } else if (periodeType.value === 'MONTHLY') {
-    filterValue.value = '10' // default to current month
-  } else if (periodeType.value === 'QUARTERLY') {
-    filterValue.value = 'Q4' // default to current quarter
+const destroyCharts = () => {
+  if (statusChartInstance) {
+    statusChartInstance.destroy()
+    statusChartInstance = null
   }
-  fetchStatistik()
+  if (trendChartInstance) {
+    trendChartInstance.destroy()
+    trendChartInstance = null
+  }
 }
 
 const renderCharts = () => {
   if (!statistik.value) return
+  destroyCharts()
 
-  // 1. Status Doughnut Chart
-  const statusCanvas =
-    statusCanvasRef.value || (document.getElementById('statusChart') as HTMLCanvasElement | null)
-  if (statusCanvas) {
-    if (statusChartInstance) {
-      statusChartInstance.destroy()
-      statusChartInstance = null
+  const toneColor: Record<string, string> = {
+    success: readToken('--mb-tone-success-solid', 'rgb(6 122 46)'),
+    info: readToken('--mb-tone-info-solid', 'rgb(18 111 215)'),
+    warning: readToken('--mb-tone-warning-solid', 'rgb(242 235 90)'),
+    danger: readToken('--mb-tone-danger-solid', 'rgb(220 38 38)'),
+    frozen: readToken('--mb-tone-frozen-solid', 'rgb(185 206 252)'),
+    neutral: readToken('--mb-tone-neutral-solid', 'rgb(71 85 105)'),
+  }
+
+  const gridColor = readToken('--mb-netral-200', 'rgb(229 231 235)')
+  const textColor = readToken('--mb-text-secondary', 'rgb(107 114 128)')
+
+  // 1. Komposisi Status Anggota
+  if (statusCanvasRef.value) {
+    const labels: string[] = []
+    const values: number[] = []
+    const colors: string[] = []
+
+    for (const [key, val] of Object.entries(statistik.value.anggotaByStatus ?? {})) {
+      const meta = getStatusMeta(key)
+      labels.push(meta.label)
+      values.push(val)
+      colors.push(toneColor[meta.tone] ?? toneColor.neutral!)
     }
 
-    const statusColorMap: Record<string, string> = {
-      MENUNGGU_VERIFIKASI: '#ffc107',
-      MENUNGGU_SETORAN_POKOK: '#0dcaf0',
-      AKTIF: '#198754',
-      DIBEKUKAN: '#6c757d',
-      NONAKTIF: '#dc3545',
-      DITOLAK: '#212529',
-      KELUAR: '#adb5bd',
-    }
-
-    const statusLabels: string[] = []
-    const statusData: number[] = []
-    const statusColors: string[] = []
-
-    if (statistik.value.anggotaByStatus) {
-      for (const [key, val] of Object.entries(statistik.value.anggotaByStatus)) {
-        statusLabels.push(getStatusBadge(key).label)
-        statusData.push(val)
-        statusColors.push(statusColorMap[key] || '#6c757d')
-      }
-    }
-
-    statusChartInstance = new Chart(statusCanvas, {
+    statusChartInstance = new Chart(statusCanvasRef.value, {
       type: 'doughnut',
       data: {
-        labels: statusLabels,
+        labels,
         datasets: [
           {
-            data: statusData,
-            backgroundColor: statusColors,
+            data: values,
+            backgroundColor: colors,
             borderWidth: 2,
             hoverOffset: 4,
           },
@@ -100,46 +94,36 @@ const renderCharts = () => {
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            position: 'right',
+            position: 'bottom',
+            labels: { color: textColor, usePointStyle: true },
           },
         },
       },
     })
   }
 
-  // 2. Deposit Trend Line/Bar Chart
-  const trendCanvas =
-    trendCanvasRef.value || (document.getElementById('trendChart') as HTMLCanvasElement | null)
-  if (trendCanvas) {
-    if (trendChartInstance) {
-      trendChartInstance.destroy()
-      trendChartInstance = null
-    }
-
-    const labels = (statistik.value.trenSimpanan || []).map((t) => t.label)
-    const pokokData = (statistik.value.trenSimpanan || []).map((t) => t.totalPokok)
-    const wajibData = (statistik.value.trenSimpanan || []).map((t) => t.totalWajib)
-    const sukarelaData = (statistik.value.trenSimpanan || []).map((t) => t.totalSukarela)
-
-    trendChartInstance = new Chart(trendCanvas, {
+  // 2. Tren Simpanan Bulanan
+  if (trendCanvasRef.value) {
+    const tren = statistik.value.trenSimpanan ?? []
+    trendChartInstance = new Chart(trendCanvasRef.value, {
       type: 'bar',
       data: {
-        labels,
+        labels: tren.map((t) => t.label),
         datasets: [
           {
             label: 'Simpanan Pokok',
-            data: pokokData,
-            backgroundColor: '#0d6efd',
+            data: tren.map((t) => t.totalPokok),
+            backgroundColor: readToken('--mb-chart-1', 'rgb(31 79 192)'),
           },
           {
             label: 'Simpanan Wajib',
-            data: wajibData,
-            backgroundColor: '#198754',
+            data: tren.map((t) => t.totalWajib),
+            backgroundColor: readToken('--mb-chart-2', 'rgb(14 147 132)'),
           },
           {
             label: 'Simpanan Sukarela',
-            data: sukarelaData,
-            backgroundColor: '#0dcaf0',
+            data: tren.map((t) => t.totalSukarela),
+            backgroundColor: readToken('--mb-chart-3', 'rgb(217 162 27)'),
           },
         ],
       },
@@ -149,22 +133,26 @@ const renderCharts = () => {
         scales: {
           x: {
             stacked: true,
+            grid: { display: false },
+            ticks: { color: textColor },
           },
           y: {
             stacked: true,
+            grid: { color: gridColor },
             ticks: {
-              callback: function (value) {
-                return 'Rp ' + Number(value).toLocaleString('id-ID')
-              },
+              color: textColor,
+              callback: (value) => rupiahRingkas(Number(value)),
             },
           },
         },
         plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: textColor, usePointStyle: true },
+          },
           tooltip: {
             callbacks: {
-              label: function (context) {
-                return `${context.dataset.label}: ${formatRupiah(context.parsed.y)}`
-              },
+              label: (ctx) => `${ctx.dataset.label}: ${rupiah(ctx.parsed.y)}`,
             },
           },
         },
@@ -173,67 +161,84 @@ const renderCharts = () => {
   }
 }
 
-onMounted(() => {
-  fetchStatistik()
-})
+watch(
+  statistik,
+  async (val) => {
+    if (val) {
+      await nextTick()
+      renderCharts()
+    }
+  },
+  { flush: 'post' },
+)
+
+const handlePeriodeTypeChange = () => {
+  if (periodeType.value === 'ALL') {
+    filterValue.value = 'ALL'
+  } else if (periodeType.value === 'MONTHLY') {
+    filterValue.value = String(new Date().getMonth() + 1)
+  } else {
+    filterValue.value = `Q${Math.floor(new Date().getMonth() / 3) + 1}`
+  }
+  run()
+}
 
 onUnmounted(() => {
-  if (statusChartInstance) {
-    statusChartInstance.destroy()
-    statusChartInstance = null
-  }
-  if (trendChartInstance) {
-    trendChartInstance.destroy()
-    trendChartInstance = null
-  }
+  destroyCharts()
 })
 </script>
 
 <template>
-  <div class="statistik-view">
-    <!-- Header -->
-    <div class="mb-4">
-      <h3 class="fw-bold mb-1">Statistika Keanggotaan &amp; Simpanan</h3>
-      <p class="text-muted mb-0">
-        Visualisasi data pertumbuhan anggota dan tren mutasi keuangan simpanan
-      </p>
-    </div>
-
-    <!-- Filter Card -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div class="card-body p-3">
-        <div class="row g-2 align-items-end">
-          <!-- Filter Tahun -->
-          <div class="col-6 col-md-3">
-            <label class="form-label text-muted small mb-1 fw-semibold">Pilih Tahun</label>
-            <select class="form-select" v-model.number="tahun" @change="fetchStatistik">
-              <option :value="2024">2024</option>
-              <option :value="2025">2025</option>
-              <option :value="2026">2026</option>
-              <option :value="2027">2027</option>
-            </select>
+  <div class="statistik-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-umum" /></svg>
+        </div>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li aria-current="page">Statistik</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Statistik Keanggotaan &amp; Simpanan</h1>
           </div>
+          <p class="ds-page-header__desc">
+            Ringkasan pertumbuhan anggota, komposisi status, dan tren setoran simpanan koperasi.
+          </p>
+        </div>
+      </div>
+    </header>
 
-          <!-- Filter Tipe Periode -->
-          <div class="col-6 col-md-3">
-            <label class="form-label text-muted small mb-1 fw-semibold">Jenis Filter Periode</label>
-            <select class="form-select" v-model="periodeType" @change="handlePeriodeTypeChange">
+    <div class="statistik-stack">
+      <!-- Filter Bar -->
+      <section class="ds-table-card">
+        <div class="ds-toolbar">
+          <div class="ds-toolbar__filters">
+            <select v-model.number="tahun" class="ds-select" aria-label="Pilih tahun" @change="run">
+              <option :value="2024">Tahun 2024</option>
+              <option :value="2025">Tahun 2025</option>
+              <option :value="2026">Tahun 2026</option>
+              <option :value="2027">Tahun 2027</option>
+            </select>
+
+            <select
+              v-model="periodeType"
+              class="ds-select"
+              aria-label="Pilih tipe periode"
+              @change="handlePeriodeTypeChange"
+            >
               <option value="ALL">Satu Tahun Penuh</option>
               <option value="MONTHLY">Bulanan</option>
               <option value="QUARTERLY">Kuartalan</option>
             </select>
-          </div>
 
-          <!-- Filter Value (Bulan atau Kuartal) -->
-          <div class="col-12 col-md-4" v-if="periodeType !== 'ALL'">
-            <label class="form-label text-muted small mb-1 fw-semibold">
-              {{ periodeType === 'MONTHLY' ? 'Pilih Bulan' : 'Pilih Kuartal' }}
-            </label>
             <select
               v-if="periodeType === 'MONTHLY'"
-              class="form-select"
               v-model="filterValue"
-              @change="fetchStatistik"
+              class="ds-select"
+              aria-label="Pilih bulan"
+              @change="run"
             >
               <option value="1">Januari</option>
               <option value="2">Februari</option>
@@ -248,138 +253,155 @@ onUnmounted(() => {
               <option value="11">November</option>
               <option value="12">Desember</option>
             </select>
+
             <select
               v-else-if="periodeType === 'QUARTERLY'"
-              class="form-select"
               v-model="filterValue"
-              @change="fetchStatistik"
+              class="ds-select"
+              aria-label="Pilih kuartal"
+              @change="run"
             >
-              <option value="Q1">Kuartal 1 (Jan - Mar)</option>
-              <option value="Q2">Kuartal 2 (Apr - Jun)</option>
-              <option value="Q3">Kuartal 3 (Jul - Sep)</option>
-              <option value="Q4">Kuartal 4 (Okt - Des)</option>
+              <option value="Q1">Kuartal 1 (Jan – Mar)</option>
+              <option value="Q2">Kuartal 2 (Apr – Jun)</option>
+              <option value="Q3">Kuartal 3 (Jul – Sep)</option>
+              <option value="Q4">Kuartal 4 (Okt – Des)</option>
             </select>
-          </div>
 
-          <div class="col-12 col-md-2 text-md-end">
-            <button class="btn btn-primary w-100" @click="fetchStatistik">Terapkan</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Error Alert -->
-    <div v-if="error" class="alert alert-danger" role="alert">
-      {{ error }}
-    </div>
-
-    <!-- Loading -->
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Memuat data...</span>
-      </div>
-      <p class="mt-2 text-muted">Memuat data analitik statistik...</p>
-    </div>
-
-    <div v-else-if="statistik">
-      <!-- Summary Metric Cards -->
-      <div class="row g-3 mb-4">
-        <!-- Anggota Baru -->
-        <div class="col-sm-6 col-lg-3">
-          <div class="card border-0 shadow-sm border-start border-primary border-4 h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="text-muted small text-uppercase fw-bold">Anggota Baru</span>
-              </div>
-              <h2 class="fw-bold mb-0 text-dark">{{ statistik.anggotaBaruCount }}</h2>
-              <small class="text-muted">Terdaftar pada periode terpilih</small>
-            </div>
+            <button type="button" class="ds-btn ds-btn--secondary ds-btn--sm" @click="run">
+              Terapkan
+            </button>
           </div>
         </div>
+      </section>
 
-        <!-- Total Simpanan Pokok -->
-        <div class="col-sm-6 col-lg-3">
-          <div class="card border-0 shadow-sm border-start border-primary border-4 h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="text-muted small text-uppercase fw-bold">Simpanan Pokok</span>
-              </div>
-              <h4 class="fw-bold mb-0 text-primary">
-                {{ formatRupiah(statistik.totalSimpananByJenis.POKOK) }}
-              </h4>
-              <small class="text-muted">Setoran periode terpilih</small>
-            </div>
+      <!-- Loading -->
+      <div v-if="state === 'loading'" class="statistik-stack">
+        <div class="stat-grid-4">
+          <div v-for="n in 4" :key="n" class="ds-stat">
+            <span class="ds-skeleton" style="width: 55%; height: 14px" />
+            <span class="ds-skeleton" style="width: 75%; height: 28px" />
           </div>
         </div>
-
-        <!-- Total Simpanan Wajib -->
-        <div class="col-sm-6 col-lg-3">
-          <div class="card border-0 shadow-sm border-start border-success border-4 h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="text-muted small text-uppercase fw-bold">Simpanan Wajib</span>
-              </div>
-              <h4 class="fw-bold mb-0 text-success">
-                {{ formatRupiah(statistik.totalSimpananByJenis.WAJIB) }}
-              </h4>
-              <small class="text-muted">Setoran periode terpilih</small>
-            </div>
-          </div>
-        </div>
-
-        <!-- Total Seluruh Simpanan -->
-        <div class="col-sm-6 col-lg-3">
-          <div
-            class="card border-0 shadow-sm border-start border-dark border-4 h-100 bg-dark text-white"
-          >
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="text-white-50 small text-uppercase fw-bold"
-                  >Total Seluruh Setoran</span
-                >
-              </div>
-              <h4 class="fw-bold mb-0 text-warning">
-                {{ formatRupiah(statistik.totalSimpananByJenis.TOTAL) }}
-              </h4>
-              <small class="text-white-50">Pokok + Wajib + Sukarela</small>
-            </div>
-          </div>
+        <div class="charts-grid">
+          <div class="ds-card"><div class="ds-card__body"><span class="ds-skeleton" style="height: 280px" /></div></div>
+          <div class="ds-card"><div class="ds-card__body"><span class="ds-skeleton" style="height: 280px" /></div></div>
         </div>
       </div>
 
-      <!-- Charts Row -->
-      <div class="row g-4 mb-4">
-        <!-- Status Snapshot Doughnut Chart -->
-        <div class="col-12 col-lg-5">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 border-bottom">
-              <h5 class="fw-bold mb-0 text-dark">Kondisi Status Anggota Saat Ini</h5>
+      <!-- Error -->
+      <section v-else-if="state === 'error'" class="ds-card">
+        <div class="ds-empty ds-empty--error">
+          <div class="ds-empty__icon" aria-hidden="true">
+            <AppIcon name="cloud-slash" :size="34" />
+          </div>
+          <h2 class="ds-h3">Gagal memuat data statistik</h2>
+          <p class="ds-body">Data statistik belum dapat diambil saat ini. Silakan coba lagi.</p>
+          <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+        </div>
+      </section>
+
+      <!-- Success -->
+      <template v-else-if="statistik">
+        <div class="stat-grid-4">
+          <div class="ds-stat">
+            <span class="ds-stat__label">Anggota Baru</span>
+            <div class="ds-stat__value ds-num">{{ angkaId(statistik.anggotaBaruCount) }}</div>
+            <div class="ds-stat__foot">Terdaftar pada periode terpilih</div>
+          </div>
+
+          <div class="ds-stat">
+            <span class="ds-stat__label">Simpanan Pokok</span>
+            <div class="ds-stat__value ds-num">
+              {{ rupiah(statistik.totalSimpananByJenis.POKOK ?? 0) }}
             </div>
-            <div class="card-body p-3">
-              <div style="position: relative; height: 320px">
-                <canvas ref="statusCanvasRef" id="statusChart"></canvas>
-              </div>
+            <div class="ds-stat__foot">Setoran periode terpilih</div>
+          </div>
+
+          <div class="ds-stat">
+            <span class="ds-stat__label">Simpanan Wajib</span>
+            <div class="ds-stat__value ds-num">
+              {{ rupiah(statistik.totalSimpananByJenis.WAJIB ?? 0) }}
             </div>
+            <div class="ds-stat__foot">Setoran periode terpilih</div>
+          </div>
+
+          <div class="ds-stat ds-mod ds-mod--kd1">
+            <span class="ds-stat__label">Total Seluruh Setoran</span>
+            <div class="ds-stat__value ds-num">
+              {{ rupiah(statistik.totalSimpananByJenis.TOTAL ?? 0) }}
+            </div>
+            <div class="ds-stat__foot">Pokok + Wajib + Sukarela</div>
           </div>
         </div>
 
-        <!-- Trend Simpanan Bar/Line Chart -->
-        <div class="col-12 col-lg-7">
-          <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 border-bottom">
-              <h5 class="fw-bold mb-0 text-dark">
-                Tren Simpanan Bulanan Tahun {{ statistik.tahun }}
-              </h5>
-              <small class="text-muted">Akumulasi setoran simpanan per bulan</small>
+        <div class="charts-grid">
+          <section class="ds-card">
+            <div class="ds-card__head">
+              <h2 class="ds-h3">Komposisi Status Anggota</h2>
             </div>
-            <div class="card-body p-3">
-              <div style="position: relative; height: 320px">
-                <canvas ref="trendCanvasRef" id="trendChart"></canvas>
+            <div class="ds-card__body">
+              <div class="ds-chart chart-box">
+                <canvas ref="statusCanvasRef" />
               </div>
             </div>
-          </div>
+          </section>
+
+          <section class="ds-card">
+            <div class="ds-card__head">
+              <div>
+                <h2 class="ds-h3">Tren Simpanan Tahun {{ statistik.tahun }}</h2>
+                <p class="ds-caption">Akumulasi setoran pokok, wajib, dan sukarela per periode.</p>
+              </div>
+            </div>
+            <div class="ds-card__body">
+              <div class="ds-chart chart-box">
+                <canvas ref="trendCanvasRef" />
+              </div>
+            </div>
+          </section>
         </div>
-      </div>
+      </template>
     </div>
   </div>
 </template>
+
+<style scoped>
+.statistik-stack {
+  display: grid;
+  gap: var(--mb-space-6);
+}
+
+.stat-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mb-space-4);
+}
+
+@media (max-width: 1023px) {
+  .stat-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .stat-grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--mb-space-6);
+}
+
+@media (max-width: 1023px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chart-box {
+  height: 320px;
+}
+</style>

@@ -1,256 +1,275 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { apiService, type KepatuhanData } from '@/services/api'
-import { formatDateTime, getStatusBadge } from '@/utils/formatters'
+import { useAsync } from '@/composables/useAsync'
+import { useAccess } from '@/composables/useAccess'
+import { useToast } from '@/composables/useToast'
+import { angkaId, periode as formatPeriode, tanggalWaktu } from '@/utils/format'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 
-const dataKepatuhan = ref<KepatuhanData | null>(null)
-const bulanAcuan = ref(new Date().toISOString().substring(0, 7)) // e.g. "2026-10"
-const loading = ref(true)
+const { canWrite } = useAccess()
+const toast = useToast()
+
+const bulanAcuan = ref(new Date().toISOString().substring(0, 7))
 const jobLoading = ref(false)
-const error = ref<string | null>(null)
-const successMsg = ref<string | null>(null)
 
-const fetchKepatuhan = async () => {
-  loading.value = true
-  error.value = null
-  try {
+const {
+  data: dataKepatuhan,
+  state,
+  run,
+  retry,
+} = useAsync<KepatuhanData>(
+  async () => {
     const res = await apiService.getKepatuhan(bulanAcuan.value)
-    dataKepatuhan.value = res.data.data
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal memuat data kepatuhan'
-  } finally {
-    loading.value = false
-  }
-}
+    return res.data.data
+  },
+  { immediate: true, isEmpty: (d) => !d },
+)
 
 const triggerJob = async () => {
   jobLoading.value = true
-  error.value = null
-  successMsg.value = null
   try {
     const res = await apiService.triggerKepatuhanJob()
     const job = res.data.data
-    successMsg.value = `Job kepatuhan berhasil dijalankan! (ID: ${job.id}, Diperiksa: ${job.jumlahDiperiksa}, Dinonaktifkan: ${job.jumlahDinonaktifkan})`
-    await fetchKepatuhan()
-  } catch (err: any) {
-    error.value = err.response?.data?.message || err.message || 'Gagal menjalankan job kepatuhan'
+    toast.success(
+      'Pemeriksaan kepatuhan selesai',
+      `${job.id}: ${job.jumlahDiperiksa ?? 0} diperiksa, ${job.jumlahDinonaktifkan ?? 0} dinonaktifkan.`,
+    )
+    await run()
+  } catch {
+    // ErrorDialog otomatis muncul dari interceptor api.ts
   } finally {
     jobLoading.value = false
   }
 }
-
-onMounted(() => {
-  fetchKepatuhan()
-})
 </script>
 
 <template>
-  <div class="kepatuhan-view">
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-      <div>
-        <h3 class="fw-bold mb-1">Kepatuhan Simpanan Wajib</h3>
-        <p class="text-muted mb-0">
-          Evaluasi kepatuhan 3 periode kalender selesai terakhir bagi anggota Aktif dan Nonaktif
-        </p>
+  <div class="kepatuhan-page">
+    <header class="ds-page-header ds-page-header--mod ds-mod ds-mod--kd1">
+      <div class="ds-page-header__main">
+        <div class="ds-page-header__icon" aria-hidden="true">
+          <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
+        </div>
+        <div>
+          <ol class="ds-breadcrumb">
+            <li>Keanggotaan &amp; Simpanan</li>
+            <li><RouterLink :to="{ name: 'simpanan-list' }">Simpanan</RouterLink></li>
+            <li aria-current="page">Kepatuhan Simpanan Wajib</li>
+          </ol>
+          <div class="ds-page-header__title">
+            <h1 class="ds-h1">Kepatuhan Simpanan Wajib</h1>
+          </div>
+          <p class="ds-page-header__desc">
+            Evaluasi 3 periode kalender selesai sebelum bulan acuan dan 5 riwayat pemeriksaan
+            otomatis terakhir.
+          </p>
+        </div>
       </div>
-      <div>
-        <button class="btn btn-primary" @click="triggerJob" :disabled="jobLoading">
-          <span v-if="jobLoading" class="spinner-border spinner-border-sm me-1"></span>
-          <i v-else class="bi bi-play-fill me-1"></i>
-          Jalankan Pemeriksaan Otomatis Sekarang
+
+      <div v-if="canWrite" class="ds-page-header__actions">
+        <button
+          type="button"
+          class="ds-btn ds-btn--primary"
+          :disabled="jobLoading"
+          :aria-busy="jobLoading"
+          @click="triggerJob"
+        >
+          <AppIcon name="check" :size="16" />
+          <span>Jalankan Pemeriksaan Otomatis</span>
         </button>
       </div>
-    </div>
+    </header>
 
-    <!-- Alert Messages -->
-    <div v-if="successMsg" class="alert alert-success alert-dismissible fade show" role="alert">
-      {{ successMsg }}
-      <button type="button" class="btn-close" @click="successMsg = null"></button>
-    </div>
-    <div v-if="error" class="alert alert-danger alert-dismissible fade show" role="alert">
-      {{ error }}
-      <button type="button" class="btn-close" @click="error = null"></button>
-    </div>
-
-    <!-- Top Section: 5 Eksekusi Pemeriksaan Otomatis Terakhir -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div
-        class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center"
-      >
-        <h5 class="fw-bold mb-0 text-dark">5 Riwayat Eksekusi Pemeriksaan Otomatis Terakhir</h5>
-        <span class="badge bg-light text-muted border">Background Scheduled Job</span>
-      </div>
-      <div class="card-body p-0">
-        <div
-          v-if="!dataKepatuhan || dataKepatuhan.ringkasanEksekusi.length === 0"
-          class="text-center py-4 text-muted small"
-        >
-          Belum ada riwayat eksekusi pemeriksaan otomatis.
+    <div class="kepatuhan-stack">
+      <!-- Bagian Atas: 5 Riwayat Pemeriksaan Otomatis Terakhir (PBI-FE-KD1-18) -->
+      <section class="ds-table-card">
+        <div class="ds-card__head">
+          <div>
+            <h2 class="ds-h3">5 Riwayat Pemeriksaan Otomatis Terakhir</h2>
+            <p class="ds-caption">Ringkasan eksekusi scheduler pengecekan tunggakan simpanan wajib.</p>
+          </div>
         </div>
-        <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+
+        <div v-if="state === 'loading'" class="ds-card__body skeleton-stack">
+          <span v-for="n in 3" :key="n" class="ds-skeleton" style="width: 80%; height: 16px" />
+        </div>
+
+        <div
+          v-else-if="!dataKepatuhan || dataKepatuhan.ringkasanEksekusi.length === 0"
+          class="ds-empty"
+        >
+          <div class="ds-empty__icon" aria-hidden="true">
+            <AppIcon name="clock" :size="30" />
+          </div>
+          <h3 class="ds-h3">Belum ada riwayat pemeriksaan</h3>
+          <p class="ds-body">
+            Eksekusi pemeriksaan otomatis bulanan atau manual akan tercatat di bagian ini.
+          </p>
+        </div>
+
+        <div v-else class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
               <tr>
-                <th scope="col">ID Job</th>
-                <th scope="col">Waktu Eksekusi</th>
-                <th scope="col">Periode Diperiksa</th>
-                <th scope="col" class="text-center">Jumlah Diperiksa</th>
-                <th scope="col" class="text-center">Jumlah Dinonaktifkan</th>
+                <th>ID Pemeriksaan</th>
+                <th>Waktu Eksekusi</th>
+                <th>Periode Diperiksa</th>
+                <th class="is-num">Jumlah Diperiksa</th>
+                <th class="is-num">Dinonaktifkan</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="job in dataKepatuhan.ringkasanEksekusi" :key="job.id">
-                <td class="fw-semibold font-monospace text-primary">{{ job.id }}</td>
-                <td class="small">{{ formatDateTime(job.waktuEksekusi) }}</td>
-                <td class="font-monospace small">
-                  {{ job.periodeAwal }} s.d. {{ job.periodeAkhir }}
-                </td>
-                <td class="text-center fw-semibold">{{ job.jumlahDiperiksa }} Anggota</td>
-                <td class="text-center">
-                  <span
-                    class="badge"
-                    :class="
-                      (job.jumlahDinonaktifkan ?? 0) > 0
-                        ? 'bg-danger text-white'
-                        : 'bg-success text-white'
-                    "
-                  >
-                    {{ job.jumlahDinonaktifkan ?? 0 }} Dinonaktifkan
-                  </span>
+                <td class="ds-code ds-cell-main">{{ job.id }}</td>
+                <td class="is-sub">{{ tanggalWaktu(job.waktuEksekusi) }}</td>
+                <td class="ds-code is-sub">{{ job.periodeAwal }} s.d. {{ job.periodeAkhir }}</td>
+                <td class="is-num">{{ angkaId(job.jumlahDiperiksa ?? 0) }} anggota</td>
+                <td class="is-num ds-cell-main">
+                  {{ angkaId(job.jumlahDinonaktifkan ?? 0) }} anggota
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- Filter Bulan Acuan Card -->
-    <div class="card border-0 shadow-sm mb-4">
-      <div class="card-body p-3">
-        <div class="row g-2 align-items-center">
-          <div class="col-12 col-md-5">
-            <label class="form-label text-muted small mb-1 fw-semibold"
-              >Pilih Bulan Acuan Evaluasi</label
-            >
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-search"></i></span>
-              <input
-                type="month"
-                class="form-control border-start-0"
-                v-model="bulanAcuan"
-                @change="fetchKepatuhan"
-              />
-              <button class="btn btn-outline-primary" type="button" @click="fetchKepatuhan">
-                Tampilkan
-              </button>
-            </div>
+      <!-- Bagian Utama: Evaluasi 3 Periode -->
+      <section class="ds-table-card">
+        <div class="ds-toolbar">
+          <div class="ds-toolbar__filters">
+            <label for="bulanAcuan" class="ds-label">Bulan Acuan</label>
+            <input
+              id="bulanAcuan"
+              v-model="bulanAcuan"
+              type="month"
+              class="ds-input"
+              @change="run"
+            />
+            <button type="button" class="ds-btn ds-btn--secondary ds-btn--sm" @click="run">
+              Tampilkan
+            </button>
           </div>
-          <div class="col-12 col-md-7 text-md-end text-muted small">
-            <span v-if="dataKepatuhan?.periodeEvaluasi">
-              Periode Selesai Dievaluasi:
-              <strong class="text-primary">{{ dataKepatuhan.periodeEvaluasi.join(', ') }}</strong>
+
+          <div v-if="dataKepatuhan?.periodeEvaluasi?.length" class="ds-toolbar__end">
+            <span class="ds-caption">
+              Periode dievaluasi:
+              <strong class="ds-code">{{ dataKepatuhan.periodeEvaluasi.join(', ') }}</strong>
             </span>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Table Evaluasi Kepatuhan Anggota -->
-    <div class="card border-0 shadow-sm">
-      <div
-        class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center"
-      >
-        <h5 class="fw-bold mb-0 text-dark">Daftar Kepatuhan Anggota (Aktif &amp; Nonaktif)</h5>
-        <span class="badge bg-light text-muted border" v-if="dataKepatuhan">
-          {{ dataKepatuhan.daftarAnggota.length }} Anggota Terdata
-        </span>
-      </div>
-
-      <div class="card-body p-0">
         <!-- Loading -->
-        <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Memuat data...</span>
+        <div v-if="state === 'loading'" class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>No. Anggota</th>
+                <th>Nama</th>
+                <th>Status</th>
+                <th>Periode 1</th>
+                <th>Periode 2</th>
+                <th>Periode 3</th>
+                <th>Hasil</th>
+                <th class="is-action">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="n in 5" :key="n">
+                <td v-for="c in 9" :key="c">
+                  <span class="ds-skeleton" style="width: 75%" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Error -->
+        <div v-else-if="state === 'error'" class="ds-empty ds-empty--error">
+          <div class="ds-empty__icon" aria-hidden="true">
+            <AppIcon name="cloud-slash" :size="34" />
           </div>
-          <p class="mt-2 text-muted">Memuat data evaluasi kepatuhan...</p>
+          <h2 class="ds-h3">Gagal memuat data kepatuhan</h2>
+          <p class="ds-body">Data evaluasi kepatuhan belum dapat diambil saat ini. Silakan coba lagi.</p>
+          <button type="button" class="ds-btn ds-btn--primary" @click="retry">Coba Lagi</button>
+        </div>
+
+        <!-- Empty -->
+        <div
+          v-else-if="!dataKepatuhan || dataKepatuhan.daftarAnggota.length === 0"
+          class="ds-empty"
+        >
+          <div class="ds-empty__icon ds-empty__icon--3d" aria-hidden="true">
+            <svg class="ds-icon3d" viewBox="0 0 64 64"><use href="#x3d-kd1" /></svg>
+          </div>
+          <h2 class="ds-h3">Belum ada anggota untuk dievaluasi</h2>
+          <p class="ds-body">
+            Evaluasi kepatuhan menampilkan anggota berstatus Aktif dan Nonaktif pada bulan acuan
+            terpilih.
+          </p>
         </div>
 
         <!-- Table -->
-        <div
-          v-else-if="dataKepatuhan && dataKepatuhan.daftarAnggota.length > 0"
-          class="table-responsive"
-        >
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+        <div v-else class="ds-table-wrap">
+          <table class="ds-table">
+            <thead>
               <tr>
-                <th scope="col" class="text-center" style="width: 50px">No</th>
-                <th scope="col">No. Anggota</th>
-                <th scope="col">Nama Lengkap</th>
-                <th scope="col" class="text-center">Status</th>
-                <!-- Columns for the 3 evaluated periods -->
-                <th
-                  v-for="p in dataKepatuhan.periodeEvaluasi"
-                  :key="p"
-                  scope="col"
-                  class="text-center"
-                >
-                  {{ p }}
+                <th>No</th>
+                <th>No. Anggota</th>
+                <th>Nama Lengkap</th>
+                <th>Status</th>
+                <th v-for="p in dataKepatuhan.periodeEvaluasi" :key="p">
+                  {{ formatPeriode(p) }}
                 </th>
-                <th scope="col" class="text-center">Hasil Kepatuhan</th>
-                <th scope="col" class="text-center" style="width: 140px">Aksi</th>
+                <th>Hasil Kepatuhan</th>
+                <th class="is-action">Aksi</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(a, idx) in dataKepatuhan.daftarAnggota" :key="a.id">
-                <td class="text-center text-muted small">{{ idx + 1 }}</td>
-                <td class="fw-semibold font-monospace">{{ a.nomorAnggota }}</td>
-                <td class="fw-bold">{{ a.nama }}</td>
-                <td class="text-center">
-                  <span class="badge" :class="getStatusBadge(a.statusKeanggotaan).bgClass">
-                    {{ getStatusBadge(a.statusKeanggotaan).label }}
-                  </span>
+                <td class="is-sub">{{ idx + 1 }}</td>
+                <td>
+                  <RouterLink :to="{ name: 'anggota-detail', params: { id: a.id } }" class="ds-code">
+                    {{ a.nomorAnggota }}
+                  </RouterLink>
                 </td>
+                <td class="ds-cell-main">{{ a.nama }}</td>
+                <td><StatusBadge :code="a.statusKeanggotaan" /></td>
 
-                <!-- Period Paid / Unpaid Badges -->
-                <td v-for="p in dataKepatuhan.periodeEvaluasi" :key="p" class="text-center">
-                  <span
-                    v-if="a.statusBayarPerPeriode[p]"
-                    class="badge bg-success-subtle text-success border border-success"
-                  >
-                    Terbayar
-                  </span>
-                  <span v-else class="badge bg-danger-subtle text-danger border border-danger">
-                    Belum
-                  </span>
-                </td>
-
-                <!-- Hasil Kepatuhan -->
-                <td class="text-center">
-                  <span v-if="a.hasilKepatuhan === 'PATUH'" class="badge bg-success p-2">
-                    Patuh
-                  </span>
-                  <span v-else-if="a.hasilKepatuhan === 'MENUNGGAK'" class="badge bg-danger p-2">
-                    Menunggak
-                  </span>
-                  <span v-else class="badge bg-secondary p-2"> Belum Dievaluasi </span>
-                </td>
-
-                <!-- Action Buttons -->
-                <td class="text-center">
-                  <div class="d-flex justify-content-center gap-1">
-                    <RouterLink
-                      :to="`/anggota/${a.id}`"
-                      class="btn btn-sm btn-outline-primary"
-                      title="Lihat Detail Anggota"
+                <td v-for="p in dataKepatuhan.periodeEvaluasi" :key="p">
+                  <span class="pay-status">
+                    <svg
+                      class="ds-status-icon"
+                      :class="
+                        a.statusBayarPerPeriode[p]
+                          ? 'ds-status-icon--success'
+                          : 'ds-status-icon--danger'
+                      "
+                      aria-hidden="true"
                     >
+                      <use :href="a.statusBayarPerPeriode[p] ? '#s-success' : '#s-danger'" />
+                    </svg>
+                    <span>{{ a.statusBayarPerPeriode[p] ? 'Terbayar' : 'Belum' }}</span>
+                  </span>
+                </td>
+
+                <td><StatusBadge :code="a.hasilKepatuhan" /></td>
+
+                <td class="is-action">
+                  <div class="action-links">
+                    <RouterLink :to="{ name: 'anggota-detail', params: { id: a.id } }">
+                      Detail
                     </RouterLink>
                     <RouterLink
-                      :to="{ path: '/simpanan/create', query: { anggotaId: a.id, jenis: 'WAJIB' } }"
-                      class="btn btn-sm btn-outline-success"
-                      title="Catat Simpanan Wajib"
+                      v-if="canWrite"
+                      :to="{
+                        name: 'simpanan-create',
+                        query: { anggotaId: a.id, jenis: 'WAJIB' },
+                      }"
                     >
+                      Catat Wajib
                     </RouterLink>
                   </div>
                 </td>
@@ -258,7 +277,30 @@ onMounted(() => {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+.kepatuhan-stack {
+  display: grid;
+  gap: var(--mb-space-6);
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.pay-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.action-links {
+  display: inline-flex;
+  gap: var(--mb-space-3);
+}
+</style>
