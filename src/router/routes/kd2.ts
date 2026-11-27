@@ -62,6 +62,24 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/modules/kd2/pages/PengajuanDetailPage.vue'),
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pengajuan', module: 'kd2', menuKey: 'kd2.pengajuan', kind: 'detail', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   },
+  {
+    path: '/pinjaman',
+    name: 'kd2.pinjaman.list',
+    component: () => import('@/modules/kd2/pages/PinjamanListPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Daftar Pinjaman', module: 'kd2', menuKey: 'kd2.pinjaman', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
+    path: '/pinjaman/:id',
+    name: 'kd2.pinjaman.detail',
+    component: () => import('@/modules/kd2/pages/PinjamanDetailPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pinjaman', module: 'kd2', menuKey: 'kd2.pinjaman', kind: 'detail', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
+    path: '/jadwal/:id',
+    name: 'kd2.pinjaman.jadwal',
+    component: () => import('@/modules/kd2/pages/JadwalDetailPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Jadwal Angsuran', module: 'kd2', menuKey: 'kd2.pinjaman', kind: 'detail', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
 ]
 
 export default routes
