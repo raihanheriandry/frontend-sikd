@@ -111,6 +111,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Detail Pembayaran', module: 'kd2', menuKey: 'kd2.pembayaran', kind: 'doc', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   },
   {
+    path: '/denda',
+    name: 'kd2.denda.list',
+    component: () => import('@/modules/kd2/pages/DendaListPage.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'PENGURUS', 'ANGGOTA'], title: 'Denda Angsuran', module: 'kd2', menuKey: 'kd2.denda', kind: 'list', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
+  },
+  {
     path: '/skema-jasa',
     name: 'kd2.skema-jasa.list',
     component: () => import('@/modules/kd2/pages/SkemaJasaListPage.vue'),

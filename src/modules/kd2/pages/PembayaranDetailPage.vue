@@ -1,56 +1,90 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import PageHeader from '../components/PageHeader.vue'
+import AppIcon from '@/components/ds/AppIcon.vue'
 import StatusBadge from '@/components/ds/StatusBadge.vue'
+import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
+import DetailSkeleton from '../components/DetailSkeleton.vue'
 import { rupiah, tanggal, tanggalWaktu } from '@/utils/format'
 import { getDetailPembayaran, type PembayaranDetail } from '../api'
 import { useAsync, labelKode } from '../composables'
 import { unduhBuktiPembayaran } from '../bukti-pdf'
 
-/** PBI-FE-KD2-11 Detail Pembayaran dan PBI-FE-KD2-12 Unduh Bukti (PDF). */
+/** PBI-FE-KD2-11 Detail Pembayaran dan PBI-FE-KD2-12 Unduh Bukti (template: dokumen PDF). */
 const route = useRoute()
 const id = String(route.params.id)
-const { data, loading, load } = useAsync<PembayaranDetail | null>(() => getDetailPembayaran(id), null)
+const { data, loading, error, load } = useAsync<PembayaranDetail | null>(() => getDetailPembayaran(id), null)
 onMounted(load)
+
+const b = computed(() => data.value?.pembayaran ?? null)
+const anggota = computed(() => data.value?.pinjaman.anggota ?? null)
+const uraian = computed(() => {
+  if (!b.value) return ''
+  return b.value.jenis === 'PELUNASAN' ? 'Pelunasan pinjaman' : `Angsuran ke-${b.value.nomorAngsuran ?? '-'}`
+})
 </script>
 
 <template>
-  <PageHeader title="Detail Pembayaran" :subtitle="id" back="/pembayaran">
+  <PageHeader :title="id" back="/pembayaran"
+              :subtitle="data && b ? `${anggota?.nama ?? anggota?.id} · ${labelKode(b.jenis)} · ${tanggalWaktu(b.tanggalPembayaran)}` : undefined"
+              :crumbs="[{ label: 'Simpan Pinjam' }, { label: 'Pembayaran', to: '/pembayaran' }, { label: id }]">
     <template v-if="data" #actions>
-      <button type="button" class="ds-btn ds-btn--primary" @click="unduhBuktiPembayaran(data)">Unduh Bukti</button>
+      <RouterLink :to="`/pinjaman/${data.pinjaman.id}`" class="ds-btn ds-btn--secondary">Lihat Pinjaman</RouterLink>
+      <button type="button" class="ds-btn ds-btn--primary" @click="unduhBuktiPembayaran(data)"><AppIcon name="download-simple" :size="16" />Unduh Bukti PDF</button>
     </template>
   </PageHeader>
-  <p v-if="loading && !data">Memuat data...</p>
-  <div v-if="data" class="kd2-grid">
-    <div class="ds-card ds-card__body">
-      <h2 class="kd2-card-title">Pembayaran</h2>
-      <dl class="kd2-dl">
-        <dt>Tanggal</dt><dd>{{ tanggalWaktu(data.pembayaran.tanggalPembayaran) }}</dd>
-        <dt>Jenis</dt><dd>{{ labelKode(data.pembayaran.jenis) }}</dd>
-        <dt>Nominal</dt><dd><strong>{{ rupiah(data.pembayaran.nominal) }}</strong></dd>
-        <dt>Porsi Denda</dt><dd>{{ rupiah(data.pembayaran.porsiDenda) }}</dd>
-        <dt>Porsi Jasa</dt><dd>{{ rupiah(data.pembayaran.porsiJasa) }}</dd>
-        <dt>Porsi Pokok</dt><dd>{{ rupiah(data.pembayaran.porsiPokok) }}</dd>
-        <dt>Metode</dt><dd>{{ data.pembayaran.metode }}</dd>
-        <dt>Referensi</dt><dd>{{ data.pembayaran.referensi ?? '-' }}</dd>
-        <dt>Dicatat Oleh</dt><dd>{{ data.pembayaran.dicatatOleh ?? '-' }}</dd>
-        <dt>Sisa Pokok Setelahnya</dt><dd>{{ rupiah(data.sisaPokokSetelahPembayaran) }}</dd>
-      </dl>
-    </div>
-    <div class="ds-card ds-card__body">
-      <h2 class="kd2-card-title">Pinjaman</h2>
-      <dl class="kd2-dl">
-        <dt>ID Pinjaman</dt><dd><RouterLink :to="`/pinjaman/${data.pinjaman.id}`">{{ data.pinjaman.id }}</RouterLink></dd>
-        <dt>Anggota</dt><dd>{{ data.pinjaman.anggota.nama ?? '-' }} ({{ data.pinjaman.anggota.nomorAnggota ?? data.pinjaman.anggota.id }})</dd>
-        <dt>Nominal Disetujui</dt><dd>{{ rupiah(data.pinjaman.nominalDisetujui) }}</dd>
-        <dt>Status</dt><dd><StatusBadge :code="data.pinjaman.status" /></dd>
-        <template v-if="data.jadwal">
-          <dt>Angsuran Ke</dt><dd><RouterLink :to="`/jadwal/${data.jadwal.id}`">{{ data.jadwal.nomorAngsuran }}</RouterLink></dd>
-          <dt>Jatuh Tempo</dt><dd>{{ tanggal(data.jadwal.tanggalJatuhTempo) }}</dd>
-          <dt>Status Jadwal</dt><dd><StatusBadge :code="data.jadwal.status" /></dd>
-        </template>
-      </dl>
-    </div>
+
+  <DetailSkeleton v-if="loading && !data" />
+  <div v-else-if="error && !data" class="ds-card"><EmptyState error title="Data gagal dimuat" :desc="error" @retry="load" /></div>
+
+  <div v-else-if="data && b" class="ds-doc-viewer">
+    <article class="ds-doc" aria-label="Pratinjau bukti pembayaran">
+      <header class="ds-doc__kop">
+        <div class="ds-doc__org">
+          <svg class="ds-logo ds-logo--lg" aria-hidden="true"><use href="#logo" /></svg>
+          <div>
+            <div class="ds-doc__org-name">Koperasi Desa Merah Biru</div>
+            <div style="font-size: 8.5pt; color: var(--mb-text-secondary)">SIKopDes · Simpan Pinjam</div>
+          </div>
+        </div>
+        <div class="ds-doc__title"><h2>BUKTI PEMBAYARAN</h2><div class="ds-code">{{ b.id }}</div></div>
+      </header>
+
+      <div class="ds-doc__meta">
+        <dl>
+          <dt>Diterima dari</dt><dd>{{ anggota?.nama ?? '-' }}</dd>
+          <dt>No. Anggota</dt><dd>{{ anggota?.nomorAnggota ?? anggota?.id }}</dd>
+          <dt>Pinjaman</dt><dd>{{ data.pinjaman.id }} · {{ rupiah(data.pinjaman.nominalDisetujui) }}</dd>
+          <dt>Status pinjaman</dt><dd><StatusBadge :code="data.pinjaman.status" /></dd>
+        </dl>
+        <dl>
+          <dt>Tanggal bayar</dt><dd>{{ tanggalWaktu(b.tanggalPembayaran) }}</dd>
+          <dt>Jenis</dt><dd>{{ labelKode(b.jenis) }}</dd>
+          <dt>Metode</dt><dd>{{ b.metode }}<template v-if="b.referensi"> · {{ b.referensi }}</template></dd>
+          <template v-if="data.jadwal"><dt>Jatuh tempo</dt><dd>{{ tanggal(data.jadwal.tanggalJatuhTempo) }}</dd></template>
+        </dl>
+      </div>
+
+      <table>
+        <thead><tr><th>Uraian</th><th>Pos</th><th class="is-num">Jumlah</th></tr></thead>
+        <tbody>
+          <tr><td>{{ uraian }}</td><td>Denda keterlambatan</td><td class="is-num">{{ rupiah(b.porsiDenda) }}</td></tr>
+          <tr><td>{{ uraian }}</td><td>Jasa pinjaman</td><td class="is-num">{{ rupiah(b.porsiJasa) }}</td></tr>
+          <tr><td>{{ uraian }}</td><td>Pokok pinjaman</td><td class="is-num">{{ rupiah(b.porsiPokok) }}</td></tr>
+        </tbody>
+        <tfoot><tr><td colspan="2">Total dibayar</td><td class="is-num">{{ rupiah(b.nominal) }}</td></tr></tfoot>
+      </table>
+      <p style="margin: 10px 0 0; font-size: 9pt; color: var(--mb-text-secondary)">
+        Sisa pokok pinjaman setelah pembayaran ini: <b>{{ rupiah(data.sisaPokokSetelahPembayaran) }}</b>.
+        Pembayaran dibagi berurutan ke denda, jasa, lalu pokok.
+      </p>
+
+      <div class="ds-doc__sign">
+        <div>Anggota<div class="ds-doc__sign-space" /><b>{{ anggota?.nama ?? '-' }}</b></div>
+        <div>Petugas<div class="ds-doc__sign-space" /><b>{{ b.dicatatOleh ?? '-' }}</b></div>
+      </div>
+      <footer class="ds-doc__foot"><span>Dicatat di SIKopDes Merah Biru · {{ tanggalWaktu(b.createdAt) }}</span><span>Halaman 1 dari 1</span></footer>
+    </article>
   </div>
 </template>

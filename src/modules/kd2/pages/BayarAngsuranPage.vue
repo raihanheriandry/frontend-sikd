@@ -1,27 +1,42 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/ds/AppIcon.vue'
+import StatusBadge from '@/components/ds/StatusBadge.vue'
 import PageHeader from '../components/PageHeader.vue'
 import FormField from '../components/FormField.vue'
+import RupiahInput from '../components/RupiahInput.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import EmptyState from '../components/EmptyState.vue'
+import DetailSkeleton from '../components/DetailSkeleton.vue'
 import { rupiah, tanggal } from '@/utils/format'
 import { bayarAngsuran, getJadwalPinjaman, type Jadwal } from '../api'
-import { METODE_PEMBAYARAN, alokasiPembayaran, berhasil, hariIni, peringatan } from '../composables'
+import { METODE_PILIHAN, alokasiPembayaran, berhasil, fokusFieldSalah, hariIni, useAsync } from '../composables'
 
 /**
- * PBI-FE-KD2-10 Form Pembayaran Angsuran.
- * Menampilkan sisa denda, jasa, dan pokok jadwal. Sebelum dikirim, modal konfirmasi menampilkan
- * porsi denda -> jasa -> pokok dari nominal yang dimasukkan (aturan yang sama dengan back end).
+ * PBI-FE-KD2-10 Form Pembayaran Angsuran (template: form + ringkasan menempel).
+ * Ringkasan di samping menunjukkan pembagian nominal denda -> jasa -> pokok secara langsung
+ * (aturan yang sama dengan back end). Modal konfirmasi menjadi langkah terakhir sebelum dikirim.
  * Rute: /pembayaran/angsuran/create?pinjamanId=PNJ0001&jadwalId=AGS0001
  */
 const route = useRoute()
 const router = useRouter()
 const pinjamanId = typeof route.query.pinjamanId === 'string' ? route.query.pinjamanId : ''
 const jadwalId = typeof route.query.jadwalId === 'string' ? route.query.jadwalId : ''
+const kembaliKe = pinjamanId ? `/pinjaman/${pinjamanId}` : '/pinjaman'
 
-const jadwal = ref<Jadwal | null>(null)
+const { data: semuaJadwal, loading, error, load } = useAsync<Jadwal[] | null>(
+  () => (pinjamanId ? getJadwalPinjaman(pinjamanId) : Promise.resolve([])),
+  null,
+)
+const jadwal = computed(() => {
+  const list = semuaJadwal.value ?? []
+  return (jadwalId ? list.find((j) => j.id === jadwalId) : list.find((j) => j.status !== 'LUNAS')) ?? null
+})
+
 const form = reactive({ nominal: '' as number | '', tanggal: hariIni(), metode: '', referensi: '' })
 const errors = ref<{ nominal?: string; tanggal?: string; metode?: string }>({})
+const sudahDicoba = ref(false)
 const bukaKonfirmasi = ref(false)
 const menyimpan = ref(false)
 
@@ -29,37 +44,30 @@ const sisaDenda = computed(() => (jadwal.value?.denda?.status === 'BERJALAN' ? j
 const totalTagihan = computed(() => (jadwal.value ? sisaDenda.value + jadwal.value.sisaJasa + jadwal.value.sisaPokokJadwal : 0))
 const porsi = computed(() => jadwal.value
   ? alokasiPembayaran(Number(form.nominal) || 0, sisaDenda.value, jadwal.value.sisaJasa, jadwal.value.sisaPokokJadwal)
-  : null)
+  : { porsiDenda: 0, porsiJasa: 0, porsiPokok: 0 })
 
 onMounted(async () => {
-  if (!pinjamanId) {
-    peringatan('Pinjaman tidak dipilih. Buka form ini dari halaman detail pinjaman.')
-    return
-  }
-  try {
-    const semua = await getJadwalPinjaman(pinjamanId)
-    jadwal.value = (jadwalId ? semua.find((j) => j.id === jadwalId) : semua.find((j) => j.status !== 'LUNAS')) ?? null
-    if (!jadwal.value) peringatan('Tidak ada jadwal yang perlu dibayar pada pinjaman ini.')
-    else form.nominal = totalTagihan.value
-  } catch {
-    // pesan error sudah tampil sebagai pop-up oleh services/http.ts
-  }
+  await load()
+  if (jadwal.value) form.nominal = totalTagihan.value
 })
 
 function validasi(): boolean {
   const e: typeof errors.value = {}
   const n = Number(form.nominal)
   if (form.nominal === '' || n <= 0) e.nominal = 'Nominal harus lebih dari Rp0.'
-  else if (n > totalTagihan.value) e.nominal = `Nominal melebihi tagihan jadwal ${rupiah(totalTagihan.value)}.`
+  else if (n > totalTagihan.value) e.nominal = `Nominal melebihi tagihan angsuran ${rupiah(totalTagihan.value)}.`
   if (!form.tanggal) e.tanggal = 'Tanggal wajib diisi.'
   else if (form.tanggal > hariIni()) e.tanggal = 'Tanggal tidak boleh di masa depan.'
   if (!form.metode) e.metode = 'Pilih metode pembayaran.'
   errors.value = e
   return Object.keys(e).length === 0
 }
+watch(form, () => { if (sudahDicoba.value) validasi() })
 
-function bukaKonfirmasiJikaValid(): void {
+function lanjut(): void {
+  sudahDicoba.value = true
   if (validasi()) bukaKonfirmasi.value = true
+  else fokusFieldSalah()
 }
 
 async function kirim(): Promise<void> {
@@ -71,58 +79,85 @@ async function kirim(): Promise<void> {
       metode: form.metode, referensi: form.referensi.trim() || undefined,
     })
     bukaKonfirmasi.value = false
-    berhasil(`Pembayaran ${hasil.pembayaran.id} tercatat. Status pinjaman: ${hasil.statusPinjaman}.`)
+    berhasil('Pembayaran tercatat', `${hasil.pembayaran.id} · status pinjaman ${hasil.statusPinjaman.toLowerCase()}.`)
     await router.push(`/pembayaran/${hasil.pembayaran.id}`)
   } catch {
+    // pop-up error sudah tampil oleh services/http.ts; isian form tetap
     bukaKonfirmasi.value = false
   } finally {
     menyimpan.value = false
   }
 }
-
-const pesanKonfirmasi = computed(() => porsi.value
-  ? `Nominal ${rupiah(Number(form.nominal))} akan dialokasikan:\n`
-    + `Denda: ${rupiah(porsi.value.porsiDenda)}\nJasa: ${rupiah(porsi.value.porsiJasa)}\nPokok: ${rupiah(porsi.value.porsiPokok)}`
-  : '')
 </script>
 
 <template>
-  <PageHeader title="Bayar Angsuran" :subtitle="pinjamanId" :back="pinjamanId ? `/pinjaman/${pinjamanId}` : '/pinjaman'" />
-  <div v-if="jadwal" class="kd2-grid">
-    <div class="ds-card ds-card__body">
-      <h2 class="kd2-card-title">Angsuran ke-{{ jadwal.nomorAngsuran }}</h2>
-      <dl class="kd2-dl">
-        <dt>Jatuh Tempo</dt><dd>{{ tanggal(jadwal.tanggalJatuhTempo) }}</dd>
-        <dt>Sisa Denda</dt><dd>{{ rupiah(sisaDenda) }}<span v-if="jadwal.denda" class="kd2-sub">{{ jadwal.denda.hariTerlambat }} hari terlambat</span></dd>
-        <dt>Sisa Jasa</dt><dd>{{ rupiah(jadwal.sisaJasa) }}</dd>
-        <dt>Sisa Pokok</dt><dd>{{ rupiah(jadwal.sisaPokokJadwal) }}</dd>
-        <dt>Total Tagihan</dt><dd><strong>{{ rupiah(totalTagihan) }}</strong></dd>
-      </dl>
-      <p class="ds-field__hint" style="margin-top: 10px">Pembayaran dialokasikan berurutan: denda, lalu jasa, lalu pokok.</p>
-    </div>
-    <form class="ds-card ds-card__body" novalidate @submit.prevent="bukaKonfirmasiJikaValid">
-      <FormField label="Nominal (Rp)" required :error="errors.nominal">
-        <input v-model.number="form.nominal" type="number" min="1" class="ds-input" />
-      </FormField>
-      <FormField label="Tanggal Pembayaran" required :error="errors.tanggal">
-        <input v-model="form.tanggal" type="date" :max="hariIni()" class="ds-input" />
-      </FormField>
-      <FormField label="Metode" required :error="errors.metode">
-        <select v-model="form.metode" class="ds-select">
-          <option value="" disabled>Pilih metode</option>
-          <option v-for="m in METODE_PEMBAYARAN" :key="m" :value="m">{{ m }}</option>
-        </select>
-      </FormField>
-      <FormField label="Referensi" hint="Opsional, misalnya nomor transaksi transfer.">
-        <input v-model="form.referensi" class="ds-input" />
-      </FormField>
-      <div class="kd2-form-actions">
-        <button type="submit" class="ds-btn ds-btn--primary">Bayar</button>
-        <RouterLink :to="`/pinjaman/${pinjamanId}`" class="ds-btn ds-btn--secondary">Batal</RouterLink>
-      </div>
-    </form>
+  <PageHeader title="Bayar Angsuran" :back="kembaliKe"
+              :subtitle="jadwal ? `${pinjamanId} · angsuran ke-${jadwal.nomorAngsuran} · jatuh tempo ${tanggal(jadwal.tanggalJatuhTempo)}` : pinjamanId || undefined"
+              :crumbs="[{ label: 'Simpan Pinjam' }, { label: 'Pinjaman', to: '/pinjaman' },
+                        ...(pinjamanId ? [{ label: pinjamanId, to: kembaliKe }] : []), { label: 'Bayar Angsuran' }]">
+    <template v-if="jadwal" #badge><StatusBadge :code="jadwal.status" /></template>
+  </PageHeader>
+
+  <DetailSkeleton v-if="loading && !semuaJadwal" />
+  <div v-else-if="error" class="ds-card"><EmptyState error title="Data gagal dimuat" :desc="error" @retry="load" /></div>
+  <div v-else-if="!pinjamanId || !jadwal" class="ds-card">
+    <EmptyState :title="pinjamanId ? 'Tidak ada angsuran yang perlu dibayar' : 'Pinjaman belum dipilih'"
+                :desc="pinjamanId ? 'Semua angsuran pada pinjaman ini sudah lunas.' : 'Buka form ini dari halaman detail pinjaman.'">
+      <RouterLink :to="kembaliKe" class="ds-btn ds-btn--secondary ds-btn--sm">{{ pinjamanId ? 'Kembali ke Pinjaman' : 'Lihat Daftar Pinjaman' }}</RouterLink>
+    </EmptyState>
   </div>
 
-  <ConfirmDialog v-model:open="bukaKonfirmasi" title="Konfirmasi Pembayaran" :message="pesanKonfirmasi"
-                 confirm-label="Ya, Catat Pembayaran" :loading="menyimpan" @confirm="kirim" />
+  <div v-else class="kd2-g kd2-g-main">
+    <form class="ds-card" novalidate @submit.prevent="lanjut">
+      <div class="ds-card__body">
+        <div class="ds-form-grid">
+          <FormField label="Nominal dibayar" required :error="errors.nominal"
+                     hint="Boleh dibayar sebagian. Pembagian otomatis: denda, lalu jasa, lalu pokok.">
+            <template #default="{ id }"><RupiahInput :id="id" v-model="form.nominal" /></template>
+            <template #rule><div class="ds-rule"><span>Total tagihan angsuran</span><b>{{ rupiah(totalTagihan) }}</b></div></template>
+          </FormField>
+          <FormField label="Tanggal pembayaran" required :error="errors.tanggal">
+            <template #default="{ id }"><input :id="id" v-model="form.tanggal" type="date" :max="hariIni()" class="ds-input" /></template>
+          </FormField>
+
+          <fieldset class="ds-field is-full" :class="{ 'is-invalid': !!errors.metode }" style="border: 0; padding: 0; margin: 0">
+            <legend class="ds-field__label" style="margin-bottom: 6px">Metode pembayaran <span class="ds-field__req" aria-hidden="true">*</span></legend>
+            <div class="ds-choice-group">
+              <label v-for="m in METODE_PILIHAN" :key="m.value" class="ds-choice">
+                <input v-model="form.metode" type="radio" name="metode" :value="m.value" />
+                <span class="ds-choice__icon"><AppIcon :name="m.icon" :size="18" /></span>
+                <span><span class="ds-label">{{ m.value }}</span><span class="ds-cell-sub">{{ m.desc }}</span></span>
+              </label>
+            </div>
+            <div v-if="errors.metode" class="ds-field__error" role="alert"><AppIcon name="warning" :size="14" />{{ errors.metode }}</div>
+          </fieldset>
+
+          <FormField label="Referensi" optional full hint="Misalnya nomor transaksi transfer atau QRIS.">
+            <template #default="{ id }"><input :id="id" v-model="form.referensi" class="ds-input" maxlength="100" /></template>
+          </FormField>
+        </div>
+
+        <div class="ds-form-actions">
+          <RouterLink :to="kembaliKe" class="ds-btn ds-btn--secondary">Batal</RouterLink>
+          <button type="submit" class="ds-btn ds-btn--primary">Lanjut ke Konfirmasi</button>
+        </div>
+      </div>
+    </form>
+
+    <aside class="ds-summary kd2-sticky" aria-live="polite">
+      <span class="ds-overline ds-text-muted">Ringkasan · angsuran ke-{{ jadwal.nomorAngsuran }}</span>
+      <div class="ds-stat__value ds-stat__value--live" style="margin: 6px 0">{{ rupiah(Number(form.nominal) || 0) }}</div>
+      <div class="ds-caption">{{ form.metode || 'Metode belum dipilih' }}</div>
+      <dl class="ds-dl ds-dl--total kd2-mt-4">
+        <div><dt>Ke denda</dt><dd>{{ rupiah(porsi.porsiDenda) }}<small>sisa denda {{ rupiah(sisaDenda) }}<template v-if="jadwal.denda"> · {{ jadwal.denda.hariTerlambat }} hari</template></small></dd></div>
+        <div><dt>Ke jasa</dt><dd>{{ rupiah(porsi.porsiJasa) }}<small>sisa jasa {{ rupiah(jadwal.sisaJasa) }}</small></dd></div>
+        <div><dt>Ke pokok</dt><dd>{{ rupiah(porsi.porsiPokok) }}<small>sisa pokok {{ rupiah(jadwal.sisaPokokJadwal) }}</small></dd></div>
+        <div><dt>Sisa tagihan setelahnya</dt><dd>{{ rupiah(Math.max(0, totalTagihan - (Number(form.nominal) || 0))) }}</dd></div>
+      </dl>
+    </aside>
+  </div>
+
+  <ConfirmDialog v-model:open="bukaKonfirmasi" title="Catat pembayaran angsuran?" confirm-label="Ya, Catat Pembayaran" :loading="menyimpan"
+                 :message="jadwal ? `${rupiah(Number(form.nominal))} via ${form.metode} untuk angsuran ke-${jadwal.nomorAngsuran} pinjaman ${pinjamanId}: denda ${rupiah(porsi.porsiDenda)}, jasa ${rupiah(porsi.porsiJasa)}, pokok ${rupiah(porsi.porsiPokok)}.` : ''"
+                 @confirm="kirim" />
 </template>

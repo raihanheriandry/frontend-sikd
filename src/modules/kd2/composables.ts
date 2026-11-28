@@ -3,6 +3,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { showError, type AppError } from '@/services/http'
 import { useToast } from '@/composables/useToast'
 
+/** Perubahan query yang menunggu ditulis; digabung per tick supaya reset beberapa filter sekaligus tidak saling menimpa. */
+let pendingQuery: Record<string, string | undefined> | null = null
+
 /** Nilai filter yang tersimpan di URL query (?status=AKTIF), supaya filter tidak hilang saat kembali/berbagi link. */
 export function useQueryRef(key: string, initial = ''): Ref<string> {
   const route = useRoute()
@@ -10,7 +13,15 @@ export function useQueryRef(key: string, initial = ''): Ref<string> {
   const q = route.query[key]
   const value = ref(typeof q === 'string' ? q : initial)
   watch(value, (v) => {
-    router.replace({ query: { ...route.query, [key]: v || undefined } })
+    if (!pendingQuery) {
+      pendingQuery = {}
+      nextTick(() => {
+        const perubahan = pendingQuery ?? {}
+        pendingQuery = null
+        router.replace({ query: { ...route.query, ...perubahan } })
+      })
+    }
+    pendingQuery[key] = v || undefined
   })
   return value
 }
@@ -96,3 +107,11 @@ export function alokasiPembayaran(nominal: number, sisaDenda: number, sisaJasa: 
 
 /** Pilihan metode pembayaran. */
 export const METODE_PEMBAYARAN = ['Tunai', 'Transfer Bank', 'QRIS', 'Potong Simpanan'] as const
+
+/** Pilihan metode untuk kartu pilihan (ds-choice) di form pembayaran. Ikon dari AppIcon. */
+export const METODE_PILIHAN: { value: (typeof METODE_PEMBAYARAN)[number]; icon: string; desc: string }[] = [
+  { value: 'Tunai', icon: 'money', desc: 'Dibayar langsung di kantor koperasi' },
+  { value: 'Transfer Bank', icon: 'bank', desc: 'Transfer ke rekening koperasi' },
+  { value: 'QRIS', icon: 'wallet', desc: 'Pindai kode QR koperasi' },
+  { value: 'Potong Simpanan', icon: 'hand-coins', desc: 'Dipotong dari simpanan sukarela' },
+]

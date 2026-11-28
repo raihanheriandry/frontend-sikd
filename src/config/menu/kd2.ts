@@ -15,7 +15,8 @@ const menu: MenuGroup = {
     { key: 'jatuh-tempo', label: 'Angsuran Jatuh Tempo', to: 'kd2.jatuh-tempo.list', icon: 'clock', access: { ADMIN: 'K', PENGURUS: 'K' } },
     { key: 'pembayaran', label: 'Pembayaran', to: 'kd2.pembayaran.list', icon: 'money', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
     { key: 'statistik', label: 'Statistik', to: 'kd2.statistik.index', icon: 'chart-bar', access: { ADMIN: 'L', PENGURUS: 'L' } },
-        { key: 'skema-jasa', label: 'Skema Jasa', to: 'kd2.skema-jasa.list', icon: 'gear', access: { ADMIN: 'K', PENGURUS: 'K' } },
+    { key: 'skema-jasa', label: 'Skema Jasa', to: 'kd2.skema-jasa.list', icon: 'gear', access: { ADMIN: 'K', PENGURUS: 'K' } },
+    { key: 'denda', label: 'Denda Angsuran', to: 'kd2.denda.list', icon: 'warning', access: { ADMIN: 'K', PENGURUS: 'K', ANGGOTA: 'M' } },
   ],
 }
 

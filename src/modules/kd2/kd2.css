@@ -1,24 +1,5 @@
-.kd2-filters { display: flex; flex-wrap: wrap; gap: var(--mb-space-3); margin-bottom: var(--mb-space-4); align-items: flex-end; }
-.kd2-filters .ds-field { margin-bottom: 0; min-width: 160px; }
-.kd2-filters .grow { flex: 1; min-width: 220px; }
-.kd2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--mb-space-4); margin-bottom: var(--mb-space-4); }
-.kd2-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--mb-space-4); margin-bottom: var(--mb-space-5); }
-.kd2-dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--mb-space-2) var(--mb-space-4); margin: 0; }
-.kd2-dl dt { color: var(--mb-text-secondary); }
-.kd2-dl dd { margin: 0; font-weight: 600; }
-.kd2-actions { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); margin-bottom: var(--mb-space-4); }
-.kd2-row-actions { display: flex; gap: var(--mb-space-2); white-space: nowrap; }
-.kd2-right { text-align: right; }
-.kd2-mono { font-variant-numeric: tabular-nums; }
-.kd2-sub { display: block; color: var(--mb-text-muted); font-size: var(--mb-caption-size); }
-.kd2-muted { color: var(--mb-text-muted); }
-.kd2-card-title { margin: 0 0 var(--mb-space-3); font-family: var(--mb-font-body); font-size: var(--mb-h3-size); font-weight: var(--mb-h3-w); }
-.kd2-section-title { margin: var(--mb-space-6) 0 var(--mb-space-3); font-family: var(--mb-font-body); font-size: var(--mb-h3-size); font-weight: var(--mb-h3-w); }
-.kd2-form { max-width: 640px; display: grid; gap: var(--mb-space-4); }
-.kd2-form-actions { display: flex; gap: var(--mb-space-2); margin-top: var(--mb-space-2); }
-.kd2-info { margin-bottom: var(--mb-space-4); }
-.kd2-progress { height: 10px; background: var(--mb-progress-track); border-radius: var(--mb-radius-full); overflow: hidden; margin: var(--mb-space-2) 0 var(--mb-space-1); }
-.kd2-progress > span { display: block; height: 100%; background: var(--mb-progress-fill); }
+/* Gaya khusus modul KD2. Komponen dasar (kartu, tabel, form, badge, dl, progress, alert) memakai kelas
+   global ds-* dari src/styles/components.css; file ini hanya berisi pola yang tidak ada di sana. */
 .kd2-stat--link { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
 .kd2-stat--link:hover { border-color: var(--mb-primary); color: inherit; text-decoration: none; box-shadow: var(--mb-shadow-sm); }
 
@@ -68,10 +49,8 @@
   background: color-mix(in srgb, var(--b) 16%, white); color: var(--b-fg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kd2-late small { font-weight: 500; font-size: .75em; opacity: .8; }
 .kd2-chart { position: relative; height: 280px; }
-.kd2-table-state { display: flex; align-items: center; justify-content: center; gap: var(--mb-space-2); padding: var(--mb-space-6) 0; }
 .ds-card + .ds-card, .ds-card + .ds-table-card, .ds-table-card + .ds-card { margin-top: var(--mb-space-4); }
-.kd2-grid > .ds-card, .kd2-stats > * { margin-top: 0 !important; }
-.ds-card__body > .ds-field + .ds-field, .kd2-form > .ds-field + .ds-field { margin-top: var(--mb-space-1); }
+.ds-card__body > .ds-field + .ds-field { margin-top: var(--mb-space-1); }
 
 /* =====================================================================
    Pola halaman (mengikuti "Tahap 4 · Template Halaman")
@@ -81,7 +60,6 @@
 /* Grid tata letak */
 .kd2-g { display: grid; gap: var(--mb-space-4); }
 .kd2-g > .ds-card, .kd2-g > .ds-table-card, .kd2-g > .ds-stat { margin-top: 0; }
-.kd2-g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kd2-g-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kd2-g-main { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: start; }
 .kd2-mt-4 { margin-top: var(--mb-space-4); }
@@ -121,5 +99,5 @@
 .kd2-rules li + li { margin-top: 6px; }
 
 @media (max-width: 1279px) { .kd2-g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1023px) { .kd2-g-main, .kd2-g-2 { grid-template-columns: minmax(0, 1fr); } .kd2-sticky { position: static; } }
+@media (max-width: 1023px) { .kd2-g-main { grid-template-columns: minmax(0, 1fr); } .kd2-sticky { position: static; } }
 @media (max-width: 639px) { .kd2-g-4 { grid-template-columns: minmax(0, 1fr); } .kd2-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
