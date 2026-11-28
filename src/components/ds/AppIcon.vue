@@ -11,7 +11,7 @@ import {
   PhArrowLeft, PhArrowsDownUp, PhBank, PhBell, PhCalendarBlank, PhCaretDown, PhChartBar, PhCheck, PhClock,
   PhCloudSlash, PhDownloadSimple, PhFileText, PhGear, PhHandCoins, PhHouse, PhInfo, PhKey, PhList, PhMagnifyingGlass,
   PhMapTrifold, PhMoney, PhPackage, PhPencilSimple, PhPlus, PhPrinter, PhQuestion, PhReceipt, PhSignOut, PhStorefront,
-  PhTag, PhTruck, PhUser, PhUserCircle, PhUsers, PhUsersThree, PhWallet, PhWarehouse, PhWarning, PhX,
+  PhTag, PhTrash, PhTruck, PhUser, PhUserCircle, PhUsers, PhUsersThree, PhWallet, PhWarehouse, PhWarning, PhX,
 } from '@phosphor-icons/vue'
 
 const MAP: Record<string, Component> = {
@@ -20,7 +20,7 @@ const MAP: Record<string, Component> = {
   'download-simple': PhDownloadSimple, 'file-text': PhFileText, gear: PhGear, 'hand-coins': PhHandCoins, house: PhHouse,
   info: PhInfo, key: PhKey, list: PhList, 'magnifying-glass': PhMagnifyingGlass, 'map-trifold': PhMapTrifold, money: PhMoney,
   package: PhPackage, 'pencil-simple': PhPencilSimple, plus: PhPlus, printer: PhPrinter, receipt: PhReceipt,
-  'sign-out': PhSignOut, storefront: PhStorefront, tag: PhTag, truck: PhTruck, user: PhUser, 'user-circle': PhUserCircle,
+  'sign-out': PhSignOut, storefront: PhStorefront, tag: PhTag, trash: PhTrash, truck: PhTruck, user: PhUser, 'user-circle': PhUserCircle,
   users: PhUsers, 'users-three': PhUsersThree, wallet: PhWallet, warehouse: PhWarehouse, warning: PhWarning, x: PhX,
 }
 

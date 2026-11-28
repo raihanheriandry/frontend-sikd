@@ -10,6 +10,7 @@ import { rupiah, tanggal, tanggalWaktu } from '@/utils/format'
 import { getDetailPembayaran, type PembayaranDetail } from '../api'
 import { useAsync, labelKode, labelMetode } from '../composables'
 import { unduhBuktiPembayaran } from '../bukti-pdf'
+import logoKopdes from '@/assets/logo-kopdes.png'
 
 /** PBI-FE-KD2-11 Detail Pembayaran dan PBI-FE-KD2-12 Unduh Bukti (template: dokumen PDF). */
 const route = useRoute()
@@ -42,9 +43,9 @@ const uraian = computed(() => {
     <article class="ds-doc" aria-label="Pratinjau bukti pembayaran">
       <header class="ds-doc__kop">
         <div class="ds-doc__org">
-          <svg class="ds-logo ds-logo--lg" aria-hidden="true"><use href="#logo" /></svg>
+          <img :src="logoKopdes" alt="" width="75" height="56" style="display: block; height: 56px; width: auto" />
           <div>
-            <div class="ds-doc__org-name">Koperasi Desa Merah Biru</div>
+            <div class="ds-doc__org-name">Koperasi Desa Merah Putih</div>
             <div style="font-size: 8.5pt; color: var(--mb-text-secondary)">SIKopDes · Simpan Pinjam</div>
           </div>
         </div>
@@ -84,7 +85,7 @@ const uraian = computed(() => {
         <div>Anggota<div class="ds-doc__sign-space" /><b>{{ anggota?.nama ?? '-' }}</b></div>
         <div>Petugas<div class="ds-doc__sign-space" /><b>{{ b.dicatatOleh ?? '-' }}</b></div>
       </div>
-      <footer class="ds-doc__foot"><span>Dicatat di SIKopDes Merah Biru · {{ tanggalWaktu(b.createdAt) }}</span><span>Halaman 1 dari 1</span></footer>
+      <footer class="ds-doc__foot"><span>Dicatat di SIKopDes Merah Putih · {{ tanggalWaktu(b.createdAt) }}</span><span>Halaman 1 dari 1</span></footer>
     </article>
   </div>
 </template>

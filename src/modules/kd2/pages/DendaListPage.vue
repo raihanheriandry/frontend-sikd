@@ -103,7 +103,8 @@ const columns = computed<Column[]>(() => [
             style="max-width: 220px; overflow: hidden; text-overflow: ellipsis">{{ row.alasanPenghapusan }}</span>
     </template>
     <template #cell-aksi="{ row }">
-      <button v-if="bisaDihapus(row)" type="button" class="ds-btn ds-btn--danger ds-btn--sm" @click="konfirmasi(row)">Hapus Denda</button>
+      <button v-if="bisaDihapus(row)" type="button" class="ds-icon-btn ds-icon-btn--plain kd2-btn-danger-text"
+              :aria-label="`Hapus denda ${row.id}`" title="Hapus denda" @click="konfirmasi(row)"><AppIcon name="trash" /></button>
     </template>
   </DataTable>
 

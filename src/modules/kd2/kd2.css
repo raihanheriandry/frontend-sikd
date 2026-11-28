@@ -49,6 +49,10 @@
   background: color-mix(in srgb, var(--b) 16%, white); color: var(--b-fg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kd2-late small { font-weight: 500; font-size: .75em; opacity: .8; }
 .kd2-chart { position: relative; height: 280px; }
+/* Aksi negatif di baris tabel: tombol ghost dengan teks merah (tanpa latar) */
+.ds-btn--ghost.kd2-btn-danger-text, .ds-icon-btn.kd2-btn-danger-text { color: var(--mb-danger); }
+.ds-btn--ghost.kd2-btn-danger-text:hover, .ds-icon-btn.kd2-btn-danger-text:hover { background: var(--mb-tone-danger-bg); color: var(--mb-danger-hover); }
+.ds-table .is-action .ds-icon-btn { width: 34px; height: 34px; vertical-align: middle; }
 .ds-card + .ds-card, .ds-card + .ds-table-card, .ds-table-card + .ds-card { margin-top: var(--mb-space-4); }
 .ds-card__body > .ds-field + .ds-field { margin-top: var(--mb-space-1); }
 
