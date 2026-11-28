@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/ds/AppIcon.vue'
 import ErrorDialog from '@/components/ds/ErrorDialog.vue'
+import logoKopdes from '@/assets/logo-kopdes.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,13 +72,7 @@ const handleLogin = async () => {
     <div class="login-container">
       <!-- Brand Header -->
       <div class="login-brand">
-        <svg class="ds-logo ds-logo--lg" role="img" aria-label="Logo Koperasi Merah Biru">
-          <use href="#logo" />
-        </svg>
-        <div class="login-brand__text">
-          <div class="ds-h1">SIKopDes</div>
-          <div class="ds-overline ds-text-secondary">Desa Merah Biru</div>
-        </div>
+        <img :src="logoKopdes" alt="SIKopDes Merah Putih" width="161" height="120" style="display: block; height: 120px; width: auto" />
       </div>
 
       <!-- Session Expired Banner -->
