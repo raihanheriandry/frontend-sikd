@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
 import { rupiah, tanggalWaktu } from '@/utils/format'
-import { labelKode } from './composables'
+import { labelKode, labelMetode } from './composables'
 import type { PembayaranDetail } from './types'
 
 /**
@@ -34,7 +34,7 @@ export function unduhBuktiPembayaran(d: PembayaranDetail): void {
     ['  Porsi Denda', rupiah(b.porsiDenda)],
     ['  Porsi Jasa', rupiah(b.porsiJasa)],
     ['  Porsi Pokok', rupiah(b.porsiPokok)],
-    ['Metode', b.metode],
+    ['Metode', labelMetode(b.metode)],
     ['Referensi', b.referensi ?? '-'],
     ['Tanggal', tanggalWaktu(b.tanggalPembayaran)],
     ['Sisa Pokok Setelah Pembayaran', rupiah(d.sisaPokokSetelahPembayaran)],

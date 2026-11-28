@@ -48,6 +48,7 @@ const columns: Column[] = [
   { key: 'plafonTerpakai', label: 'Terpakai', align: 'right', format: (v) => rupiah(v as number) },
   { key: 'sisaPlafon', label: 'Sisa', align: 'right', format: (v) => rupiah(v as number) },
   { key: 'status', label: 'Status' },
+  { key: 'aksi', label: 'Aksi' },
 ]
 </script>
 
@@ -86,5 +87,8 @@ const columns: Column[] = [
       <span class="ds-cell-sub">{{ row.anggota.nomorAnggota ?? row.anggota.id }}</span>
     </template>
     <template #cell-status="{ row }"><StatusBadge :code="row.status" /></template>
+    <template #cell-aksi="{ row }">
+      <RouterLink :to="`/plafon-pinjaman/${row.id}`" class="ds-btn ds-btn--ghost ds-btn--sm">Detail</RouterLink>
+    </template>
   </DataTable>
 </template>

@@ -8,7 +8,7 @@ import EmptyState from '../components/EmptyState.vue'
 import DetailSkeleton from '../components/DetailSkeleton.vue'
 import { rupiah, tanggal, tanggalWaktu } from '@/utils/format'
 import { getDetailPembayaran, type PembayaranDetail } from '../api'
-import { useAsync, labelKode } from '../composables'
+import { useAsync, labelKode, labelMetode } from '../composables'
 import { unduhBuktiPembayaran } from '../bukti-pdf'
 
 /** PBI-FE-KD2-11 Detail Pembayaran dan PBI-FE-KD2-12 Unduh Bukti (template: dokumen PDF). */
@@ -61,7 +61,7 @@ const uraian = computed(() => {
         <dl>
           <dt>Tanggal bayar</dt><dd>{{ tanggalWaktu(b.tanggalPembayaran) }}</dd>
           <dt>Jenis</dt><dd>{{ labelKode(b.jenis) }}</dd>
-          <dt>Metode</dt><dd>{{ b.metode }}<template v-if="b.referensi"> · {{ b.referensi }}</template></dd>
+          <dt>Metode</dt><dd>{{ labelMetode(b.metode) }}<template v-if="b.referensi"> · {{ b.referensi }}</template></dd>
           <template v-if="data.jadwal"><dt>Jatuh tempo</dt><dd>{{ tanggal(data.jadwal.tanggalJatuhTempo) }}</dd></template>
         </dl>
       </div>

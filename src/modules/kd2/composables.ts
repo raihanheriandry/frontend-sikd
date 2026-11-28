@@ -108,6 +108,12 @@ export function alokasiPembayaran(nominal: number, sisaDenda: number, sisaJasa: 
 /** Pilihan metode pembayaran. */
 export const METODE_PEMBAYARAN = ['Tunai', 'Transfer Bank', 'QRIS', 'Potong Simpanan'] as const
 
+export function labelMetode(value: string | null | undefined): string {
+  if (!value) return '-'
+  const kunci = value.replace(/_/g, ' ').trim().toLowerCase()
+  return METODE_PEMBAYARAN.find((m) => m.toLowerCase() === kunci) ?? labelKode(value)
+}
+
 /** Pilihan metode untuk kartu pilihan (ds-choice) di form pembayaran. Ikon dari AppIcon. */
 export const METODE_PILIHAN: { value: (typeof METODE_PEMBAYARAN)[number]; icon: string; desc: string }[] = [
   { value: 'Tunai', icon: 'money', desc: 'Dibayar langsung di kantor koperasi' },

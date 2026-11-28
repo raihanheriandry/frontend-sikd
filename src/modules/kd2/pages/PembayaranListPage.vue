@@ -6,7 +6,7 @@ import DataTable, { type Column } from '../components/DataTable.vue'
 import ChipFilter from '../components/ChipFilter.vue'
 import { rupiah, tanggalWaktu } from '@/utils/format'
 import { getDaftarPembayaran, type Pembayaran } from '../api'
-import { METODE_PEMBAYARAN, useAsync, useDebouncedWatch, useQueryRef, labelKode } from '../composables'
+import { METODE_PEMBAYARAN, useAsync, useDebouncedWatch, useQueryRef, labelKode, labelMetode } from '../composables'
 
 /** PBI-FE-KD2-11 Riwayat Pembayaran (template: halaman daftar). Filter tersimpan di URL query. */
 const search = useQueryRef('q')
@@ -43,7 +43,7 @@ const columns: Column[] = [
   { key: 'anggota', label: 'Anggota' },
   { key: 'pinjamanId', label: 'Pinjaman' },
   { key: 'jenis', label: 'Jenis' },
-  { key: 'metode', label: 'Metode' },
+  { key: 'metode', label: 'Metode', format: (v) => labelMetode(v as string) },
   { key: 'nominal', label: 'Nominal', align: 'right', format: (v) => rupiah(v as number) },
 ]
 </script>

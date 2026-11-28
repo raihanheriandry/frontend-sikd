@@ -9,7 +9,7 @@ import EmptyState from '../components/EmptyState.vue'
 import DetailSkeleton from '../components/DetailSkeleton.vue'
 import { rupiah, tanggal, tanggalWaktu } from '@/utils/format'
 import { getDetailPinjaman, type PinjamanDetail } from '../api'
-import { useAsync, labelKode } from '../composables'
+import { useAsync, labelKode, labelMetode } from '../composables'
 
 /**
  * PBI-FE-KD2-08 Detail Pinjaman (template: halaman detail).
@@ -50,7 +50,7 @@ const bayarCols: Column[] = [
   { key: 'jenis', label: 'Jenis', format: (v) => labelKode(v as string) },
   { key: 'nomorAngsuran', label: 'Angsuran Ke', align: 'center', format: (v) => (v == null ? '-' : String(v)) },
   { key: 'nominal', label: 'Nominal', align: 'right', format: (v) => rupiah(v as number) },
-  { key: 'metode', label: 'Metode', format: (v) => labelKode(v as string) },
+  { key: 'metode', label: 'Metode', format: (v) => labelMetode(v as string) },
 ]
 </script>
 

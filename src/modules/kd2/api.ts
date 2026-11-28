@@ -2,7 +2,7 @@ import type { AxiosResponse } from 'axios'
 import { api } from '@/services/http'
 import type {
   Anggota, AnggotaDetail, AngsuranJatuhTempo, Dashboard, Denda, Jadwal, JadwalDetail, Pembayaran,
-  PembayaranDetail, PembayaranResult, Pengajuan, PengajuanDetail, Pinjaman, PinjamanDetail, Plafon,
+  PembayaranDetail, PembayaranResult, Pengajuan, PengajuanDetail, Persetujuan, Pinjaman, PinjamanDetail, Plafon,
   PlafonDetail, RincianPelunasan, Simulasi, SkemaJasa, Statistik,
 } from './types'
 
@@ -55,7 +55,7 @@ export const getDetailPengajuan = (id: string): Promise<PengajuanDetail> => unwr
 export const ajukanPinjaman = (body: {
   plafonId: string; nominalDiajukan: number; tenorBulan: number; tujuan: string
 }): Promise<Pengajuan> => unwrap(kd2.post('/api/pengajuan', body))
-export const setujuiPengajuan = (id: string, nominalDisetujui: number) =>
+export const setujuiPengajuan = (id: string, nominalDisetujui: number): Promise<Persetujuan> =>
   unwrap(kd2.post(`/api/pengajuan/${id}/approve`, { nominalDisetujui }))
 export const tolakPengajuan = (id: string, alasanPenolakan: string): Promise<Pengajuan> =>
   unwrap(kd2.post(`/api/pengajuan/${id}/reject`, { alasanPenolakan }))

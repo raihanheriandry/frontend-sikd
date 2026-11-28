@@ -42,15 +42,15 @@ async function jalankan(aksi: () => Promise<unknown>, pesan: string): Promise<vo
   memproses.value = true
   try {
     await aksi()
-    berhasil(pesan)
-    await load()
-  } catch {
-    // pesan error sudah tampil sebagai pop-up oleh services/http.ts
-  } finally {
-    memproses.value = false
     bukaBekukan.value = false
     bukaTutup.value = false
     bukaAktifkan.value = false
+    berhasil(pesan)
+    await load()
+  } catch {
+    // pesan error sudah tampil sebagai pop-up oleh services/http.ts; dialog tetap terbuka supaya alasan tidak hilang
+  } finally {
+    memproses.value = false
   }
 }
 
@@ -83,7 +83,7 @@ const pinjamanCols: Column[] = [
                 :title="data.aksiTersedia.alasanTidakDapatDitutup ?? ''" @click="bukaTutup = true">Tutup Plafon</button>
         <button v-if="data.aksiTersedia.aktifkan" type="button" class="ds-btn ds-btn--primary" @click="bukaAktifkan = true">Aktifkan Kembali</button>
       </template>
-      <RouterLink v-if="auth.hasRole('ANGGOTA') && data.plafon.status === 'AKTIF'" :to="`/pengajuan/create?plafonId=${id}`" class="ds-btn ds-btn--primary">
+      <RouterLink v-if="data.plafon.status === 'AKTIF'" :to="`/pengajuan/create?plafonId=${id}`" class="ds-btn ds-btn--primary">
         Ajukan Pinjaman
       </RouterLink>
     </template>

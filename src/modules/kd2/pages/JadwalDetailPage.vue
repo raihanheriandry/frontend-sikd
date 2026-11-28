@@ -8,7 +8,7 @@ import EmptyState from '../components/EmptyState.vue'
 import DetailSkeleton from '../components/DetailSkeleton.vue'
 import { rupiah, tanggal, tanggalWaktu } from '@/utils/format'
 import { getDetailJadwal, type JadwalDetail } from '../api'
-import { useAsync, labelKode } from '../composables'
+import { useAsync, labelMetode } from '../composables'
 
 // PBI-FE-KD2-09 Detail Jadwal Angsuran beserta pembayarannya (template: halaman detail)
 const route = useRoute()
@@ -26,7 +26,7 @@ const bayarCols: Column[] = [
   { key: 'porsiDenda', label: 'Denda', align: 'right', format: (v) => rupiah(v as number) },
   { key: 'porsiJasa', label: 'Jasa', align: 'right', format: (v) => rupiah(v as number) },
   { key: 'porsiPokok', label: 'Pokok', align: 'right', format: (v) => rupiah(v as number) },
-  { key: 'metode', label: 'Metode', format: (v) => labelKode(v as string) },
+  { key: 'metode', label: 'Metode', format: (v) => labelMetode(v as string) },
 ]
 </script>
 

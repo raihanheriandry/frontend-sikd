@@ -158,6 +158,13 @@ export type PengajuanDetail = {
   aksiTersedia: { setujui: boolean; tolak: boolean; batalkan: boolean; lihatPinjaman: boolean }
 }
 
+/** Hasil POST /api/pengajuan/{id}/approve (PersetujuanResponse). */
+export type Persetujuan = {
+  pengajuan: Pengajuan
+  plafon: PlafonSummary
+  jadwalAngsuran: Jadwal[]
+}
+
 export type PinjamanDetail = {
   pinjaman: Pinjaman
   skemaJasa: { id: string; nama: string | null; jasaBasisPoin: number; dendaPerHari: number | null } | null

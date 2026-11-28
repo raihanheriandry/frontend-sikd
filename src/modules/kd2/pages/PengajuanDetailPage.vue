@@ -31,15 +31,15 @@ async function jalankan(aksi: () => Promise<unknown>, pesan: string): Promise<vo
   memproses.value = true
   try {
     await aksi()
-    berhasil(pesan)
-    await load()
-  } catch {
-    // pesan error sudah tampil sebagai pop-up oleh services/http.ts
-  } finally {
-    memproses.value = false
     bukaSetujui.value = false
     bukaTolak.value = false
     bukaBatal.value = false
+    berhasil(pesan)
+    await load()
+  } catch {
+    // pesan error sudah tampil sebagai pop-up oleh services/http.ts; dialog tetap terbuka supaya isian tidak hilang
+  } finally {
+    memproses.value = false
   }
 }
 </script>

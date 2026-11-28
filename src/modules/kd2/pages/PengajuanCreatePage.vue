@@ -62,7 +62,8 @@ watch([nominal, tenor], () => {
       simulasi.value = await getSimulasi(n, t)
     } catch (e) {
       simulasi.value = null
-      simulasiPesan.value = (e as Partial<AppError>)?.pesan ?? 'Terjadi kesalahan.'
+      // http.ts menambahkan kalimat untuk form; panel simulasi cukup menampilkan pesan dari API
+      simulasiPesan.value = (e as Partial<AppError>)?.pesan?.replace(/\s*Isian kamu masih tersimpan\.$/, '') ?? 'Terjadi kesalahan.'
     } finally {
       menghitung.value = false
     }

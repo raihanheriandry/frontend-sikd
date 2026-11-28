@@ -109,7 +109,7 @@ async function simpan(): Promise<void> {
               <div class="ds-rule"><span>Plafon terpakai saat ini (batas bawah)</span><b>{{ rupiah(plafon.plafonTerpakai) }}</b></div>
             </template>
             <template v-else-if="anggotaTerpilih" #rule>
-              <div class="ds-rule"><span>Batas maksimum</span><b>3× total simpanan anggota</b></div>
+              <div class="ds-rule"><span>Batas maksimum</span><b>Kelipatan total simpanan anggota</b></div>
             </template>
           </FormField>
 
@@ -124,7 +124,7 @@ async function simpan(): Promise<void> {
           <ul class="ds-body ds-text-secondary kd2-rules">
             <li>Satu anggota hanya punya satu plafon yang berlaku.</li>
             <li>Hanya untuk anggota berstatus Aktif di layanan Keanggotaan.</li>
-            <li>Limit maksimum adalah kelipatan total simpanan anggota (bawaan 3 kali). Bila terlewati, angka batasnya ditampilkan.</li>
+            <li>Limit maksimum adalah kelipatan total simpanan anggota sesuai konfigurasi koperasi. Bila terlewati, angka batas pastinya ditampilkan.</li>
             <li>Saat diubah, limit tidak boleh di bawah plafon yang sudah terpakai.</li>
           </ul>
         </aside>
