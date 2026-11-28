@@ -6,46 +6,56 @@ stages:
 default:
   image: node:22-alpine
 
-cache:
-  key: "$CI_COMMIT_REF_SLUG"
-  paths:
-    - node_modules/
-    - .npm/
-
 variables:
-  VITE_KD1_URL: ${VITE_KD1_URL:-"http://localhost:8081"}
-  VITE_KD2_URL: ${VITE_KD2_URL:-"http://localhost:8082"}
-  VITE_KD3_URL: ${VITE_KD3_URL:-"http://localhost:8083"}
-  VITE_KD4_URL: ${VITE_KD4_URL:-"http://localhost:8084"}
-  VITE_KD5_URL: ${VITE_KD5_URL:-"http://localhost:8085"}
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
 
 test:
   stage: test
-  before_script:
-    - npm ci
   script:
+    - npm ci
+    - npm run type-check
     - npm run test:unit -- --run
 
 build:
   stage: build
-  before_script:
-    - npm ci
   script:
-    - npm run build
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && [ -z "$VITE_KD1_URL" ]; then
+        echo "CI/CD variable VITE_KD1_URL ... VITE_KD5_URL belum diisi."; exit 1
+      fi
+    - export VITE_API_BASE_URL="${VITE_API_BASE_URL:-$VITE_KD1_URL}"
+    - npm ci
+    - npm run build-only
   artifacts:
     paths:
       - dist/
-    expire_in: 3 days
+    expire_in: 1 week
 
 deploy:
   stage: deploy
-  image: docker:24-cli
-  services:
-    - docker:24-dind
-  before_script:
-    - docker info
-  script:
-    - docker build -t kd1-fe:latest .
-    - echo "SIKopDes Frontend Docker image built successfully."
+  tags:
+    - aws-fe
+  needs:
+    - build
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - docker build -t sikopdes-fe:latest .
+    - docker rm -f sikopdes-fe 2>/dev/null || true
+    - docker run -d --name sikopdes-fe --restart unless-stopped -p 5173:5173 --log-opt max-size=10m --log-opt max-file=3 sikopdes-fe:latest
+    - docker image prune -f
+    - |
+      for i in $(seq 1 12); do
+        code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5173/ || true)
+        if [ "$code" = "200" ]; then echo "Frontend hidup (HTTP 200)."; exit 0; fi
+        sleep 5
+      done
+      docker logs --tail 50 sikopdes-fe
+      exit 1
