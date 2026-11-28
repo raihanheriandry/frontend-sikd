@@ -8,17 +8,18 @@
      lamanya tetap berlaku sampai halaman itu dipindah ke kelas ds-*.
      ===================================================================== -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { menuForRole, menuLink, type MenuItem, type Role } from '@/config/menu'
 import { useAuthStore } from '@/stores/auth'
 import { dismissToast, toasts } from '@/composables/useToast'
+import { requestLogout } from '@/composables/useLogoutConfirm'
 import AppIcon from '@/components/ds/AppIcon.vue'
 import ErrorDialog from '@/components/ds/ErrorDialog.vue'
+import LogoutConfirmDialog from '@/components/ds/LogoutConfirmDialog.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
-const router = useRouter()
 
 // Sesi untuk menu: role + lingkup data dari akun yang login (store KD1)
 const session = computed(() => ({
@@ -38,7 +39,13 @@ watch(activeKey, (k) => { const mod = k.split('.')[0]; if (mod) openGroups.value
 const toggleGroup = (m: string) => { openGroups.value[m] = !openGroups.value[m] }
 
 const drawer = ref(false)
-watch(() => route.fullPath, () => { drawer.value = false })
+const userMenuOpen = ref(false)
+const userMenuRef = ref<HTMLElement | null>(null)
+
+watch(() => route.fullPath, () => {
+  drawer.value = false
+  userMenuOpen.value = false
+})
 
 const ROLE_LABEL: Record<Role, string> = { ADMIN: 'Admin', PENGURUS: 'Pengurus', KASIR: 'Kasir', PETUGAS_GUDANG: 'Petugas Gudang', ANGGOTA: 'Anggota' }
 const roleLine = computed(() => {
@@ -47,11 +54,39 @@ const roleLine = computed(() => {
   return (auth.role ? ROLE_LABEL[auth.role] : '') + scope
 })
 
-function logout() {
-  auth.logout()
-  // replace: setelah logout tombol back tidak membuka halaman sebelumnya (PBI-FE-KD1-03)
-  router.replace('/login')
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value
 }
+
+function handleLogoutClick() {
+  userMenuOpen.value = false
+  drawer.value = false
+  requestLogout()
+}
+
+function handleDocumentClick(e: MouseEvent) {
+  if (!userMenuOpen.value) return
+  const target = e.target as Node | null
+  if (userMenuRef.value && target && !userMenuRef.value.contains(target)) {
+    userMenuOpen.value = false
+  }
+}
+
+function handleDocumentKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && userMenuOpen.value) {
+    userMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleDocumentClick)
+  document.addEventListener('keydown', handleDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('keydown', handleDocumentKeydown)
+})
 </script>
 
 <template>
@@ -98,7 +133,7 @@ function logout() {
 
       <div class="ds-sidebar__foot">
         <RouterLink class="ds-nav-item" :to="{ name: 'profil' }"><AppIcon name="user-circle" />Profil Saya</RouterLink>
-        <button class="ds-nav-item" type="button" @click="logout"><AppIcon name="sign-out" />Keluar</button>
+        <button class="ds-nav-item" type="button" @click="handleLogoutClick"><AppIcon name="sign-out" />Keluar</button>
       </div>
     </aside>
     <div v-if="drawer" class="ds-overlay" style="z-index: calc(var(--mb-z-sidebar) - 1)" @click="drawer = false" />
@@ -109,9 +144,45 @@ function logout() {
           <AppIcon name="list" />
         </button>
         <div class="ds-topbar__spacer" />
-        <div class="ds-user">
-          <span class="ds-avatar ds-avatar--icon" aria-hidden="true"><AppIcon name="user" weight="fill" /></span>
-          <span class="ds-user__meta"><span class="ds-label">{{ auth.nama }}</span><span class="ds-caption">{{ roleLine }}</span></span>
+        <div ref="userMenuRef" class="ds-user-menu">
+          <button
+            class="ds-user"
+            type="button"
+            aria-haspopup="menu"
+            aria-controls="topbar-user-menu"
+            :aria-expanded="userMenuOpen"
+            @click="toggleUserMenu"
+          >
+            <span class="ds-avatar ds-avatar--icon" aria-hidden="true"><AppIcon name="user" weight="fill" /></span>
+            <span class="ds-user__meta"><span class="ds-label">{{ auth.nama }}</span><span class="ds-caption">{{ roleLine }}</span></span>
+            <AppIcon name="caret-down" class="ds-user__chev" :size="14" />
+          </button>
+
+          <div v-if="userMenuOpen" id="topbar-user-menu" class="ds-user-dropdown" role="menu">
+            <div class="ds-user-dropdown__head">
+              <span class="ds-label">{{ auth.nama }}</span>
+              <span class="ds-caption">@{{ auth.username }} · {{ roleLine }}</span>
+            </div>
+            <RouterLink
+              class="ds-user-dropdown__item"
+              role="menuitem"
+              :to="{ name: 'profil' }"
+              @click="userMenuOpen = false"
+            >
+              <AppIcon name="user-circle" :size="18" />
+              <span>Profil Saya</span>
+            </RouterLink>
+            <div class="ds-user-dropdown__divider" role="separator" />
+            <button
+              class="ds-user-dropdown__item ds-user-dropdown__item--danger"
+              role="menuitem"
+              type="button"
+              @click="handleLogoutClick"
+            >
+              <AppIcon name="sign-out" :size="18" />
+              <span>Keluar</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -122,6 +193,7 @@ function logout() {
   </div>
 
   <ErrorDialog />
+  <LogoutConfirmDialog />
 
   <div class="ds-toast-region" aria-live="polite">
     <div v-for="t in toasts" :key="t.id" class="ds-toast" role="status">
