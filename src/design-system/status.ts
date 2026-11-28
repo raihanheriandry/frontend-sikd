@@ -40,7 +40,6 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   BERHASIL: { label: 'Berhasil', tone: 'success' },
 
   // info
-  DIAJUKAN: { label: 'Diajukan', tone: 'info' },
   DIPROSES: { label: 'Diproses', tone: 'info' },
   DITERBITKAN: { label: 'Diterbitkan', tone: 'info' },
   BERJALAN: { label: 'Berjalan', tone: 'info' },
@@ -57,7 +56,7 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   MENUNGGU_SETORAN_POKOK: { label: 'Menunggu Setoran Pokok', tone: 'warning' },
   MENUNGGU_PERSETUJUAN: { label: 'Menunggu Persetujuan', tone: 'warning' },
   MENUNGGU_PEMBAYARAN: { label: 'Menunggu Pembayaran', tone: 'warning' },
-  JATUH_TEMPO: { label: 'Jatuh Tempo', tone: 'warning' },
+  DIAJUKAN: { label: 'Diajukan', tone: 'warning' }, // kuning supaya beda dari Berjalan (biru)
   DIBAYAR_SEBAGIAN: { label: 'Dibayar Sebagian', tone: 'warning' },
   STOK_MENIPIS: { label: 'Stok Menipis', tone: 'warning' },
   TERTUNDA: { label: 'Tertunda', tone: 'warning' },
@@ -65,6 +64,7 @@ export const STATUS_MAP: Record<string, StatusMeta> = {
   // danger
   DITOLAK: { label: 'Ditolak', tone: 'danger' },
   TERLAMBAT: { label: 'Terlambat', tone: 'danger' },
+  JATUH_TEMPO: { label: 'Jatuh Tempo', tone: 'danger' },
   MENUNGGAK: { label: 'Menunggak', tone: 'danger' },
   GAGAL: { label: 'Gagal', tone: 'danger' },
   DIKELUARKAN: { label: 'Dikeluarkan', tone: 'danger' },

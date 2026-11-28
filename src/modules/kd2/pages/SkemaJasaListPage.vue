@@ -89,7 +89,7 @@ const columns = computed<Column[]>(() => [
     <template #cell-aktif="{ row }"><StatusBadge :code="row.aktif ? 'AKTIF' : 'NONAKTIF'" /></template>
     <template #cell-aksi="{ row }">
       <RouterLink :to="`/skema-jasa/${row.id}/update`" class="ds-btn ds-btn--ghost ds-btn--sm"><AppIcon name="pencil-simple" :size="16" />Ubah</RouterLink>
-      <button v-if="row.aktif" type="button" class="ds-btn ds-btn--ghost ds-btn--sm" @click="konfirmasi(row)">Nonaktifkan</button>
+      <button v-if="row.aktif" type="button" class="ds-btn ds-btn--danger ds-btn--sm" @click="konfirmasi(row)">Nonaktifkan</button>
     </template>
   </DataTable>
 
