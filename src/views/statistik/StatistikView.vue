@@ -60,6 +60,17 @@ const renderCharts = () => {
     neutral: readToken('--mb-tone-neutral-solid', 'rgb(71 85 105)'),
   }
 
+  // Warna unik per status anggota agar status dengan tone sama tetap terlihat berbeda di grafik
+  const statusColor: Record<string, string> = {
+    MENUNGGU_VERIFIKASI: toneColor.warning!,
+    MENUNGGU_SETORAN_POKOK: readToken('--mb-chart-3', 'rgb(217 162 27)'),
+    AKTIF: toneColor.success!,
+    DIBEKUKAN: toneColor.frozen!,
+    NONAKTIF: toneColor.neutral!,
+    DITOLAK: toneColor.danger!,
+    KELUAR: readToken('--mb-netral-400', 'rgb(156 163 175)'),
+  }
+
   const gridColor = readToken('--mb-netral-200', 'rgb(229 231 235)')
   const textColor = readToken('--mb-text-secondary', 'rgb(107 114 128)')
 
@@ -70,10 +81,11 @@ const renderCharts = () => {
     const colors: string[] = []
 
     for (const [key, val] of Object.entries(statistik.value.anggotaByStatus ?? {})) {
-      const meta = getStatusMeta(key)
+      const normalizedKey = key.trim().toUpperCase()
+      const meta = getStatusMeta(normalizedKey)
       labels.push(meta.label)
       values.push(val)
-      colors.push(toneColor[meta.tone] ?? toneColor.neutral!)
+      colors.push(statusColor[normalizedKey] ?? toneColor[meta.tone] ?? toneColor.neutral!)
     }
 
     statusChartInstance = new Chart(statusCanvasRef.value, {
