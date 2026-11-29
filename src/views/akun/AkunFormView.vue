@@ -48,8 +48,8 @@ const gudangList = ref<ExternalOption[]>([])
 const loadingGudang = ref(false)
 const gudangUnavailable = ref(false)
 
-const geraiSuggestions = ['GERAI01', 'GERAI02', 'GERAI03']
-const gudangSuggestions = ['GDG01', 'GDG02', 'GDG03']
+const geraiSuggestions = ['GRI0001', 'GRI0002', 'GRI0003']
+const gudangSuggestions = ['GUD0001', 'GUD0002']
 
 // PBI-FE-KD1-07: dropdown create tanpa ADMIN; pada mode ubah tampilkan ADMIN bila akun ber-role ADMIN
 const roleOptions = computed<{ value: Role; label: string }[]>(() => {
@@ -469,7 +469,7 @@ onMounted(async () => {
                   v-model="form.geraiId"
                   type="text"
                   class="ds-input"
-                  placeholder="Contoh: GERAI01"
+                  placeholder="Contoh: GRI0001"
                   :disabled="saving"
                 />
                 <div class="chip-suggestions">
@@ -528,7 +528,7 @@ onMounted(async () => {
                   v-model="form.gudangId"
                   type="text"
                   class="ds-input"
-                  placeholder="Contoh: GDG01"
+                  placeholder="Contoh: GUD0001"
                   :disabled="saving"
                 />
                 <div class="chip-suggestions">

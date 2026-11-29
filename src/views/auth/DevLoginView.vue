@@ -33,7 +33,7 @@ function masuk() {
     role: r,
     anggotaId: r === 'ANGGOTA' ? 'ANG0001' : null,
     geraiId: r === 'KASIR' ? 'GRI0001' : null,
-    gudangId: r === 'PETUGAS_GUDANG' ? 'GDG0001' : null,
+    gudangId: r === 'PETUGAS_GUDANG' ? 'GUD0001' : null,
     isAktif: true,
     createdAt: now,
     updatedAt: now,
