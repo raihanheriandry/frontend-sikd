@@ -17,6 +17,7 @@ import { requestLogout } from '@/composables/useLogoutConfirm'
 import AppIcon from '@/components/ds/AppIcon.vue'
 import ErrorDialog from '@/components/ds/ErrorDialog.vue'
 import LogoutConfirmDialog from '@/components/ds/LogoutConfirmDialog.vue'
+import logoKopdes from '@/assets/logo-kopdes.png'
 
 const auth = useAuthStore()
 const route = useRoute()
