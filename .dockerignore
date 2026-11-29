@@ -1,0 +1,4 @@
+# Hanya hasil build dan konfigurasi nginx yang masuk ke image.
+*
+!dist
+!nginx.conf

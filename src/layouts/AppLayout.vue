@@ -93,10 +93,8 @@ onBeforeUnmount(() => {
   <div class="ds-shell">
     <aside id="sidebar" class="ds-sidebar" :class="{ 'is-open': drawer }" aria-label="Menu utama">
       <div class="ds-sidebar__brand">
-        <svg class="ds-logo" role="img" aria-label="Logo Koperasi Merah Biru"><use href="#logo" /></svg>
-        <div style="font-family: var(--mb-font-display); font-weight: 800; line-height: 1.05">
-          SIKopDes<br /><span class="ds-overline ds-text-muted">Merah Biru</span>
-        </div>
+        <img :src="logoKopdes" alt="" width="94" height="70" style="display: block; height: 70px; width: auto" />
+        <span class="sr-only">SIKopDes Merah Putih</span>
       </div>
 
       <nav>
