@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ds/AppIcon.vue'
 import StatusBadge from '@/components/ds/StatusBadge.vue'
 import { useAccess } from '@/composables/useAccess'
+import { useAuthStore } from '@/stores/auth'
 import {
   getDaftarGerai, getDaftarPenjualan,
   type GeraiItem, type PenjualanItem,
@@ -11,6 +12,8 @@ import {
 import { rupiah } from '@/utils/format'
 
 const { isScoped } = useAccess()
+const auth = useAuthStore()
+const canCreate = computed(() => ['ADMIN', 'KASIR'].includes(auth.user?.role ?? ''))
 const rows = ref<PenjualanItem[]>([])
 const gerai = ref<GeraiItem[]>([])
 const geraiId = ref('')
@@ -75,6 +78,9 @@ onMounted(async () => {
           <p class="ds-page-header__desc">Lihat transaksi penjualan dan informasi pembayarannya.</p>
         </div>
       </div>
+      <RouterLink v-if="canCreate" to="/penjualan/create" class="ds-btn ds-btn--primary">
+        <AppIcon name="plus" :size="16" /> Transaksi Baru
+      </RouterLink>
     </header>
 
     <section class="ds-table-card">

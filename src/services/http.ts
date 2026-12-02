@@ -1,5 +1,5 @@
-/* =====================================================================
-   SIKopDes Merah Biru — Klien HTTP bersama (Tahap 5)
+﻿/* =====================================================================
+   SIKopDes Merah Biru â€” Klien HTTP bersama (Tahap 5)
    File: src/services/http.ts
    - Menempelkan JWT ke setiap request.
    - Mengubah SEMUA error menjadi pesan yang dimengerti pengguna lalu
@@ -99,7 +99,7 @@ function createClient(key: ServiceKey, baseURL: string): AxiosInstance {
       if (import.meta.env.DEV) console.error('[http]', key, appError.status, appError.kode, appError.traceId, err)
 
       const isLogin = String(err.config?.url ?? '').includes('/api/auth/login')
-      if (appError.status === 401 && !isLogin) {
+      if (appError.status === 401 && !isLogin && localStorage.getItem(TOKEN_KEY) !== 'dev-token') {
         localStorage.removeItem(TOKEN_KEY)
         localStorage.removeItem(USER_KEY)
         // Sama dengan perilaku src/services/api.ts (KD1): LoginView menampilkan pesan sesi berakhir
@@ -125,3 +125,4 @@ export const api: Record<ServiceKey, AxiosInstance> = {
   kd4: createClient('kd4', baseOf(env.VITE_KD4_URL, 'http://localhost:8084')),
   kd5: createClient('kd5', baseOf(env.VITE_KD5_URL, 'http://localhost:8085')),
 }
+

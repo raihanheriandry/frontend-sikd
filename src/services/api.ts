@@ -1,4 +1,4 @@
-import axios, { type AxiosError } from 'axios'
+﻿import axios, { type AxiosError } from 'axios'
 import { showError, toAppError, TOKEN_KEY, type AppError } from './http'
 
 const USER_KEY = 'sikopdes_user'
@@ -38,7 +38,7 @@ api.interceptors.response.use(
     ;(error as AxiosError & { appError?: AppError }).appError = appError
 
     const isLogin = String(error.config?.url ?? '').includes('/auth/login')
-    if (appError.status === 401 && !isLogin) {
+    if (appError.status === 401 && !isLogin && localStorage.getItem(TOKEN_KEY) !== 'dev-token') {
       localStorage.removeItem(TOKEN_KEY)
       localStorage.removeItem(USER_KEY)
       if (window.location.pathname !== '/login') {
@@ -563,3 +563,4 @@ export const apiService = {
 }
 
 export default api
+

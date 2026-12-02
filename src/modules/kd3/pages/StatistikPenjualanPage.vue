@@ -190,14 +190,15 @@ async function load() {
       .sort((a, b) => b.jumlah - a.jumlah)
       .slice(0, 5)
 
-    await nextTick()
-    gambarChart()
   } catch {
     error.value = 'Statistik penjualan gagal dimuat. Pastikan backend KD3 aktif dan API penjualan dapat diakses.'
     transaksi.value = []
     produkTerlaris.value = []
   } finally {
     loading.value = false
+    // Canvas baru dirender setelah state loading=false karena template memakai v-if/v-else.
+    await nextTick()
+    if (!error.value) gambarChart()
   }
 }
 
