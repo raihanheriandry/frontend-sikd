@@ -5,6 +5,8 @@ stages:
 
 default:
   image: node:22-alpine
+  tags:
+    - aws-fe
 
 variables:
   npm_config_cache: "$CI_PROJECT_DIR/.npm"
@@ -40,8 +42,6 @@ build:
 
 deploy:
   stage: deploy
-  tags:
-    - aws-fe
   needs:
     - build
   rules:
