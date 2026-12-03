@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { apiService, type Role } from '@/services/api'
 import { useToast } from '@/composables/useToast'
+import { requestLogout } from '@/composables/useLogoutConfirm'
 import { tanggalWaktu } from '@/utils/format'
 import AppIcon from '@/components/ds/AppIcon.vue'
 import StatusBadge from '@/components/ds/StatusBadge.vue'
@@ -112,6 +113,12 @@ onMounted(() => {
             Informasi identitas akun dan pengaturan keamanan kata sandi kamu.
           </p>
         </div>
+      </div>
+      <div class="ds-page-header__actions">
+        <button type="button" class="ds-btn ds-btn--danger" @click="requestLogout">
+          <AppIcon name="sign-out" :size="16" />
+          <span>Keluar</span>
+        </button>
       </div>
     </header>
 
